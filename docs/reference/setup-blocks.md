@@ -137,6 +137,8 @@ CONFIG
   SIG_DEFF        1.5        // clustered design: inflate the SE by √1.5
 END CONFIG
 
+VARIABLE $agree SCORE 1..5 END VARIABLE      // a Mean needs SCORE
+
 TABLE "Agreement by region"
   STUBS  $agree
   BANNER $region        // many columns → FDR (bh) keeps power without false positives
@@ -176,6 +178,8 @@ CONFIG
   SIG_MARKERS       plus_minus     // + / - in the cells, no letters in the headers
   WEIGHTED_STD_DEV  sum_weights    // Std Dev / Std Error divide by sum of weights - 1
 END CONFIG
+
+VARIABLE $liking SCORE 1..5 END VARIABLE     // a Mean needs SCORE
 
 TABLE "Overall liking"
   STUBS  $liking
@@ -231,7 +235,7 @@ BANNER MAINB
 END BANNER
 
 TABLE "Overall liking" LEVEL @EXP
-  STUBS  @Q1_T
+  STUBS  @Q1_T          // its STACK MAP line carries the SCOREs (for the Mean)
   BANNER MAINB
   STATS  n, col_pct, mean, sig
 END TABLE
@@ -369,7 +373,7 @@ that carry no labels. All clauses are optional. A sidecar `CODEBOOK`
 | `VALUE code 'label'` | Add / override a value label for one code. Declaring value labels on a numeric column makes it categorical (distributes by stubs instead of the mean/std path). |
 | `MISSING code [, …]` | Declare codes as missing — excluded from **rows, base and summary stats together** (the stub is removed). SPSS missing metadata is **not** auto-applied. |
 | `STATS_EXCLUDE code [, …]` | Declare codes as non-response **sentinels**: excluded from summary stats **only**. The code keeps its own labelled row with a real count and stays in the base. See below. |
-| `SCORE code = value` | Numeric score for a code, used by mean / std summaries. Declaring *any* `SCORE` switches the variable to **explicit mode** — a code you don't score drops out of the mean. With **no** `SCORE` at all, each code is its own score (code-as-score). |
+| `SCORE code = value` | Numeric score for a code, used by mean / std summaries. A code you don't score drops out of the mean. A variable with value labels and **no** `SCORE` gets [no mean at all](reference-details.md#mean-needs-score). |
 | `SCORE lo..hi` | Shorthand for the **identity** run — `SCORE 1..5` is exactly `SCORE 1 = 1  SCORE 2 = 2  SCORE 3 = 3  SCORE 4 = 4  SCORE 5 = 5`. Use it to put a scale into explicit mode without writing a line per point; a scale that needs *different* point values (reverse scoring, `1 = -100`) still needs the `code = value` form. |
 
 ### Answers with no value label {#unlabelled-codes}
@@ -432,7 +436,7 @@ The sentinel rows show their counts and percentages over the **full** base, and 
 `Mean` row below is computed over the true numeric values only.
 
 The exclusion is a property of the **variable**, so every summary-stat path for it
-honours the clause — `DISTRIBUTION`, a `STUBS` table's code-as-score auto-mean, a
+honours the clause — `DISTRIBUTION`, a `STUBS` table's scored mean, a
 `TYPE numeric` mean/std section, and a stacked (`LEVEL`) target that inherits it. A
 code listed in **both** `MISSING` and `STATS_EXCLUDE` is simply fully missing; a code
 that is both `SCORE`-d and `STATS_EXCLUDE`-d is excluded (the exclusion wins).

@@ -60,6 +60,8 @@ CONFIG
   SIG_DEFF        1.5        // clustered design: inflate the SE by √1.5
 END CONFIG
 
+VARIABLE $agree SCORE 1..5 END VARIABLE     // a Mean needs SCORE on a coded variable
+
 TABLE 'Agreement by region'
   STUBS  $agree
   BANNER $region
@@ -371,6 +373,8 @@ See [APPEND / JOIN](../reference/data-input.md#append--join).
 Show just the mean/std/median rows, hiding the distribution.
 
 ```mrs
+VARIABLE $q1 SCORE 1..5 END VARIABLE        // a Mean needs SCORE on a coded variable
+
 TABLE 'Q1 mean by segment'
   STUBS  $q1
   BANNER @age_group
@@ -482,7 +486,7 @@ END AGGREGATE
 TABLE 'Total spend'   DISTRIBUTION $spend STATS n, mean END TABLE
 TABLE 'Trips'         DISTRIBUTION $trip  STATS n, mean END TABLE
 TABLE 'Spend by segment'
-  STUBS $segment  STATS col_pct, n, mean
+  STUBS $segment  STATS col_pct, n
 END TABLE
 ```
 
@@ -531,6 +535,10 @@ one row per statement, with demographic banner columns and significance. No need
 pre-derive nets — `MEASURE NET (codes)` builds each box from the codes you list.
 
 ```mrs
+VARIABLE $s1 SCORE 1..5 END VARIABLE        // a Mean needs SCORE on a coded variable
+VARIABLE $s2 SCORE 1..5 END VARIABLE
+VARIABLE $s3 SCORE 1..5 END VARIABLE
+
 TABLE 'Agreement battery — summary' TYPE SUMMARY
   STATEMENTS $s1, $s2, $s3         // all on the same 1-5 scale
   MEASURE NET (4, 5) 'Top-2-Box'
@@ -729,6 +737,7 @@ mrscript assist "tab q1 by gender and region with col%, n, sig and the mean" --d
 ```
 
 ```mrs
+VARIABLE $q1 SCORE 1..5 END VARIABLE
 TABLE "Overall Satisfaction"
     STUBS $q1
     BANNER $gender, $region

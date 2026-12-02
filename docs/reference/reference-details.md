@@ -77,14 +77,26 @@ The text-renderer legend names whichever strategy is active beneath the table.
 
 !!! note "Notes"
 
-    - Summary stats on a **categorical** variable use its `SCORE` clauses when
-      declared; otherwise each **code is used as its own score** (code = score),
-      matching `DISTRIBUTION` and numeric variables. A multi-response (list) variable
-      needs an explicit `SCORE` — a code-mean over a list of codes is not meaningful.
-    - Declaring **any** `SCORE` puts the variable in **explicit mode**: a code you
-      did not score drops out of the mean. The code-as-score fallback applies only
-      when the variable has *no* `SCORE` at all — it is whole-variable, not per-code.
-    - Numeric variables use their raw values.
+    - <a id="mean-needs-score"></a>**A coded variable needs `SCORE`.** A variable with a value label that is not
+      `MISSING` (and every `DERIVE` / `SPREAD` variable) has codes that are names, not quantities: its mean, std dev,
+      median and the rest come **only from `SCORE`**. Without one, none is printed and the run says which tables lost
+      it. Write `VARIABLE $q SCORE 1..5 END VARIABLE`, or `SCORE` lines in the `DERIVE` or on the `STACK MAP` line.
+    - A **number** needs no `SCORE`: a column with no value labels, or one that is `TYPE numeric`, uses its raw
+      values. A number column whose special codes are labelled (such as `999 = Refused`) is treated as coded until
+      you declare those codes `MISSING` (`TYPE numeric` alone would average the 999s in). A coded column **without**
+      labels (a CSV with no codebook) is a number to Tablix, so it still gets a mean of its codes.
+    - `RECODE`: when every code gets a new value and no label is written, the new values are numbers (and `INTO` does
+      not copy the old `SCORE`s). A `RECODE` that leaves a code as it was keeps the variable coded, and one that writes
+      a label makes it coded again.
+    - **One case is not reported:** a multi-response variable (`DERIVE` / `SPREAD`) with no `SCORE`, in the same table
+      as a variable that does give the figure, simply has no Mean row. A block without a mean is often meant.
+    - `DISTRIBUTION` and `ADD DISTRIBUTION` ask about the values themselves, so their statistics use the raw values,
+      and `nps` reads the codes. Neither needs `SCORE`.
+    - A code you did not score on a scored variable drops out of the mean.
+    - **A pooled `ADD` table prints a figure only when every variable can give it.** If one has no `SCORE`, no Mean
+      is printed for the block (a mean over some of the variables would be wrong). If one has answers but no answer
+      rows, `responses` / `mean_responses` are not printed (they would be short). `ADDTAB` follows the same rule: a
+      merged figure is blank where a source with people in that column has none, and the run says so.
     - **A stat you ask for that the table cannot produce is reported, not dropped.**
       If a table's own `STATS` names a stat the table does not build (for example
       `nps` on a `DERIVE` variable, `median` on a number in `STUBS`, or
@@ -92,11 +104,12 @@ The text-renderer legend names whichever strategy is active beneath the table.
       names the table, the stat and what to do instead. It reaches the desktop
       Problems panel, `runner.warnings` and the audit manifest's `n_warnings`. A stat
       that comes only from the global `FORMAT` and is not produced on some tables
-      (a global `STATS mean` on a multi-response variable with no `SCORE`) gets one
+      (a global `STATS mean` on a variable with no `SCORE`) gets one
       line per script, not one per table. `nps` also reports answers whose code lies
       outside the NPS bands: a scale stored 1–11 needs
       `NPS PROMOTERS 10..11 DETRACTORS 1..7`. The check covers ordinary banner
-      tables; `GRID`, `SUMMARY`, `TURF` and `BREAKS` tables are not checked yet.
+      tables. `GRID`, `SUMMARY` and `BREAKS` tables report one thing only, a variable
+      that has no `SCORE`; `TURF` tables are not checked.
     - Codes declared
       [`STATS_EXCLUDE`](setup-blocks.md#missing-vs-stats-exclude) are skipped by
       every summary stat while keeping their row and their place in the base — the
@@ -111,10 +124,8 @@ The text-renderer legend names whichever strategy is active beneath the table.
 contributing value in brackets after its label — e.g. `Agree [4]` — so the bracket is a
 transparency footnote for exactly what number fed the `mean` row directly below it:
 
-- Shown value = the code's declared `SCORE`, or the raw code itself when the variable
-  has **no** `SCORE` declared anywhere (the same code-as-score fallback described
-  above); a code left unscored on a **partially**-scored variable shows no bracket for
-  that row.
+- Shown value = the code's declared `SCORE`. A code with no `SCORE` shows no bracket
+  (see [a coded variable needs `SCORE`](#mean-needs-score)).
 - **Gated on this table's `STATS` requesting `mean`** — a table without `mean` never
   shows a bracket, regardless of `SHOW_SCORES` or whether the variable has scores
   declared elsewhere. This is per-table, not per-variable: the same scored variable

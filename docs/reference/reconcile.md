@@ -123,6 +123,9 @@ FORMAT
     STATS col_pct, n
 END FORMAT
 
+VARIABLE $age_group SCORE 1..5 END VARIABLE   // a Mean needs SCORE
+VARIABLE $q1 SCORE 1..5 END VARIABLE
+
 TABLE "Gender"        STUBS $gender      END TABLE
 TABLE "Age"           STUBS $age_group   STATS col_pct, n, mean  END TABLE
 TABLE "Q1 Satisfaction" STUBS $q1        STATS col_pct, n, mean  END TABLE

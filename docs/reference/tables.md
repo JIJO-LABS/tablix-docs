@@ -215,7 +215,7 @@ uses `COLUMN`:
 
 ```mrs
 TABLE 'Brand imagery' TYPE GRID
-  COLUMN @brand1 LABEL 'Brand A' [FILTER $aware1 = 1]
+  COLUMN @brand1 LABEL 'Brand A' [FILTER $aware1 = 1]    // each @brand is a DERIVE with SCORE lines (for the Mean)
   COLUMN @brand2 LABEL 'Brand B'
   COLUMN @brand3 LABEL 'Brand C'
   [ANSWERED_BASE false]
@@ -282,7 +282,7 @@ the usual banner columns (Total + optional demographics) and significance.
 
 ```mrs
 TABLE 'Brand agreement — summary' TYPE SUMMARY
-  STATEMENTS @easy, @value, @recommend   // the battery (rows); share a 1-5 scale
+  STATEMENTS @easy, @value, @recommend   // the battery (rows); share a 1-5 scale, each with SCORE lines
   MEASURE NET (4, 5) 'Top-2-Box'          // % choosing code 4 or 5
   MEASURE NET (1, 2) 'Bottom-2-Box'
   MEASURE NET (3)    'Neutral'
@@ -297,7 +297,7 @@ END TABLE
 |--------|---------|
 | `STATEMENTS v1, v2, …` | The battery variables — one **row** each, inside every measure block. Each uses its variable label as the row label. Categorical or numeric (not open-end). A run of consecutively-numbered variables can be written `@Q41_1 TO @Q41_13` instead of listing all of them ([below](#statements-range)). |
 | `MEASURE NET (a, b, …) ['Label']` | A **box**: the share who gave any of these codes. You write the codes, e.g. `NET (4, 5)` for Top 2 Box on a 1-5 scale, `NET (3)` for the midpoint. |
-| `MEASURE <stat> ['Label']` | A **score statistic** row — `mean`, `median`, `std_dev`, `std_error`, `sum`, `mode`. Uses the variable's `SCORE` (or code-as-score when none is declared). |
+| `MEASURE <stat> ['Label']` | A **score statistic** row — `mean`, `median`, `std_dev`, `std_error`, `sum`, `mode`. Uses the variable's `SCORE`; a coded variable with none shows a blank ([why](reference-details.md#mean-needs-score)). |
 | `MEASURE base ['Label']` | A **base** row per statement: the number of answers behind that statement's own percentages and means, per banner column (the weighted base under a weight, the respondent count otherwise). No percentage, no significance; the label defaults to "Base". |
 
 **No heading row.** An explicit empty label (`MEASURE NET (3) ""`) drops the measure's

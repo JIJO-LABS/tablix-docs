@@ -439,7 +439,15 @@ The exclusion is a property of the **variable**, so every summary-stat path for 
 honours the clause — `DISTRIBUTION`, a `STUBS` table's scored mean, a
 `TYPE numeric` mean/std section, and a stacked (`LEVEL`) target that inherits it. A
 code listed in **both** `MISSING` and `STATS_EXCLUDE` is simply fully missing; a code
-that is both `SCORE`-d and `STATS_EXCLUDE`-d is excluded (the exclusion wins).
+that is both `SCORE`-d and `STATS_EXCLUDE`-d is excluded (the exclusion wins). A `SCORE` on a code
+declared `MISSING` is never used.
+
+**The exclusion travels with copies of the variable:** `RECODE … INTO`, `EDIT … INTO`,
+`AGGREGATE … FIRST` / `LAST`, and every source of a `STACK` keep it (an in-place `RECODE` keeps it on the
+codes it does not name). A code that a `RECODE` moves, or that `ELSE` takes, is used in means at its new
+value, and the run says so. `COMPUTE` and `AGGREGATE` `SUM` / `MEAN` / `MIN` / `MAX` read such a code as no
+number; `AGGREGATE … COUNT` still counts it. A column of a `MERGE`d `.sav` brings its `STATS_EXCLUDE` codes with
+it, and a written codebook records them.
 
 **Type values**
 

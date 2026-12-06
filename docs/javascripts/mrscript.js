@@ -15,7 +15,7 @@
     const KEYWORDS = {
       keyword: [
         // top-level statements / blocks
-        "SOURCE", "APPEND", "JOIN", "MERGE", "WITH", "ON", "TYPE", "PREFIX", "KEY",
+        "SOURCE", "APPEND", "JOIN", "MERGE", "WITH", "ON", "TYPE", "PREFIX", "KEY", "IGNORE_CASE",
         "CONFIG", "FORMAT", "VARIABLE", "DERIVE", "STACK", "SPREAD", "COMBINE",
         "EDIT", "RECODE", "COMPUTE", "BANNER", "TABLE", "SCOPE",
         "EXPORT", "DATA", "SCHEMA", "CODEBOOK", "CODE",

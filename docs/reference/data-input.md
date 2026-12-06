@@ -283,6 +283,18 @@ TABLE 'Spend by wave' DISTRIBUTION $amount BANNER $wave END TABLE
 If an unlabelled column is blank for every respondent in one of the files, leave it out of that
 file's layout: it then comes from the other file only.
 
+A **text column without value labels** gets one row for every text found in any of the files, so a
+text that only a later file holds is not left in the base without a row. A text that a codebook
+marks `MISSING` has no row and no banner column (see [Missing values](reference-details.md#missing-values)).
+
+!!! note "Combined files are cached, and the cache follows every file it read"
+    A combined result (`APPEND` or `JOIN`) is saved in a `.tablix` folder beside the first data file, so the
+    next run starts faster. The saved copy is used only while **nothing it was built from has changed**: every
+    data file, layout (`SCHEMA`), `CODEBOOK` and sheet, the `SOURCE` names, `AS`, the `JOIN` column and the
+    Tablix version. Edit any of them and the files are read again. Something Tablix cannot copy exactly is
+    never cached. A cache that cannot be written does not stop the run. The first run after you upgrade
+    Tablix is slower, because older copies are not read again.
+
 Each source may include optional `LABEL "text"` (display label, defaults to the source's
 name) and `CODE n` (integer tag, defaults to sequential numbering starting at 1).
 When the `APPEND` ends with `AS @var`, it produces a ready-to-use `single_punch` categorical
@@ -299,13 +311,15 @@ TABLE 'Gender (both waves)' STUBS $gender BANNER @wave END TABLE
 ### JOIN — add columns (profiling / more variables)
 
 ```mrs
-JOIN left WITH right ON %RESPID|$keyvar [TYPE left|inner]
+JOIN left WITH right ON %RESPID|$keyvar [TYPE left|inner] [IGNORE_CASE]
 ```
 
 Matches rows of the two datasets on a key column and adds the right file's non-key
 columns. The key is `%RESPID` (requires a `%RESPID` declaration) or an explicit
 `$variable` present in both files. `TYPE` is `left` (default — keep all left rows) or
-`inner` (matched rows only).
+`inner` (matched rows only; the rows keep the order of the data). `IGNORE_CASE` ignores
+capitals in a text key (see [How keys match](#key-matching)). Every `JOIN` also
+[says what it found](#match-report).
 
 A non-key column present in **both** files is an error: rename, drop, or recode one
 side first (only the key may be shared).
@@ -329,7 +343,7 @@ TABLE 'Income (from profile file)' STUBS $income END TABLE
 
 ```mrs
 MERGE "file" [AS fmt] [SHEET "s"] ON %RESPID|$key
-             [KEY "filecol"] [PREFIX name] [TYPE left|inner]
+             [KEY "filecol"] [PREFIX name] [TYPE left|inner] [IGNORE_CASE]
 ```
 
 Unlike `APPEND`/`JOIN` (a one-time assembly step, done once before any cleaning),
@@ -345,11 +359,18 @@ the current working data on the respondent key.
 | `ON %RESPID\|$key` | Join key on the **working frame** (needs a `%RESPID` declaration, or an existing `$var`). |
 | `KEY "filecol"` | The matching column's name **inside the file being merged**, when it differs from the working-frame key. |
 | `PREFIX name` | Prefix every added column with `name_` — essential when several merged files/sheets share column names (e.g. `Code1..Code10` across coding sheets). Referenced later as `$name_Code1`. |
-| `TYPE` | `left` (default — keep every working-frame row; non-matches get blanks) or `inner` (matched rows only). |
+| `TYPE` | `left` (default — keep every working-frame row; non-matches get blanks) or `inner` (matched rows only; the rows keep the order of the data). |
+| `IGNORE_CASE` | Ignore capitals when the key is text (`ab12` finds `AB12`). Spaces around a text key are always ignored. |
 
 The join key's data type is coerced to match the working frame's automatically (an
 Excel key read as text/float still matches an integer id). A merged column that
 clashes with an existing one, with no `PREFIX`, is an error.
+
+**A merged `.sav` keeps its labels.** The column's title, answer labels, missing codes, scores and
+`STATS_EXCLUDE` codes come with it (also under `PREFIX`), so its codes are tabulated as answers and are
+not averaged as numbers. A plain CSV or Excel column is read as before. A merged `.xlsx` sheet whose
+heading row holds the **same heading twice** stops the run and names the sheet, the heading and the
+columns: rename one of them in the file.
 
 !!! warning "A repeated key stops the run (`MERGE` and `JOIN`)"
     If the added file holds a key **more than once** for a value that is in the data, the join would add a row for
@@ -372,6 +393,38 @@ MERGE "coding.xlsx" SHEET "Q4a_likes" ON %RESPID PREFIX q4a
 SPREAD @likes FROM $q4a_Code1, $q4a_Code2, $q4a_Code3
 TABLE "Likes" STUBS @likes END TABLE
 ```
+
+### How keys match (`MERGE` and `JOIN`) {#key-matching}
+
+One rule serves both statements. The data keeps its own spelling; Tablix matches on a copy.
+
+| Key in the file | Rule |
+|---|---|
+| Number with decimals (`1.7`) | Never cut: `1.7` does **not** match `1`. |
+| Text | Spaces before and after are ignored. Capitals count, unless the line ends with `IGNORE_CASE`. |
+| Blank key | Matches nothing (two blank keys do not match each other). |
+| Text key in one file, number key in the other | Matched as `MERGE` always did (the key is read as the data's type); `JOIN` no longer stops with a raw error. |
+
+Rows of the added file that become **one key only through these rules** (`ab12` and `AB12` with
+`IGNORE_CASE`, or a text with and without spaces around it) are kept once when they are otherwise the same.
+When they differ in other columns the run stops and shows the spellings, so you choose which row is right. An
+exact repeat, or `5` and `05` against a number key, stops as described above.
+
+### What a `MERGE` or `JOIN` found {#match-report}
+
+Every `MERGE` and `JOIN` adds one line to the run's messages: how many rows (or respondents, when the key is
+`%RESPID`) were found and not found, up to three examples of the keys not found, how many rows have a blank
+key, how many rows of the added file match nobody, and how many more `IGNORE_CASE` would find.
+
+```text
+MERGE "coding.xlsx": 118 of 120 respondents found in the file; 2 not found (for example "A104", "A117");
+3 rows of the file match nobody. With IGNORE_CASE 1 more would be found.
+```
+
+It is a **warning** when nobody is found, or when both sides have rows left over (the keys are probably spelt
+differently). Otherwise it is a **note**: a coding sheet that covers only some respondents, or a lookup list
+with spare rows, is normal. Nothing is ever printed on a table. A `JOIN` read from the combined-file cache says
+the same.
 
 **Which one should I use?** Two waves of the *same* questionnaire, stacked → `APPEND`.
 A one-time profiling file for the same respondents, needed at the top of the script →
@@ -414,6 +467,11 @@ per `COLUMN` directive. It runs **in script order**, in the same pass as `EDIT` 
 | `MAX`   | maximum value | `numeric` |
 | `FIRST` | the **first** row's value (data order) | **inherited** from the source variable |
 | `LAST`  | the **last** row's value (data order) | **inherited** from the source variable |
+
+**`MISSING` codes are skipped.** `SUM`, `COUNT`, `MEAN`, `MIN` and `MAX` read a code declared `MISSING`
+(99 = Don't know) as no answer. A `SUM` over missing answers only is blank; over no answer at all it is
+still 0. `FIRST` and `LAST` keep the answer and its `MISSING` mark. Codes marked `STATS_EXCLUDE` are
+skipped by `SUM`, `MEAN`, `MIN` and `MAX`; `COUNT` still counts them.
 
 `SUM`/`COUNT`/`MEAN`/`MIN`/`MAX` produce a plain `numeric` column (value labels are
 dropped). `FIRST`/`LAST` keep one value per group and **inherit the source variable's

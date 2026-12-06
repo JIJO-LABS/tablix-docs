@@ -451,6 +451,13 @@ counter.
 #if {wave} >= 2 and {country} in 1, 2, 3   …   #endif
 ```
 
+**Lists.** `{K} in {LIST}` tests whether `K` is one of the items of a `#set` list, and a list mixes with other
+operands (`#if {wave} >= 2 and {K} in {LIST}`). Written alone, a list is true when it has items; a list of one
+item is a single value. A list compared with `=`, `!=`, `<` and the like, or standing **before** `in`, stops
+the build. A tab-plan cell such as `1, 2, 3` is read as a list after `in` (as `#for` reads it), so
+`#if 2 in {row.codes}` works. Elsewhere the cell stays its text. A cell may start with an apostrophe
+(`'s-Gravenhage`): an opening quote with no end is ordinary text in a cell, but still an error in a script list.
+
 ### Scope (sequential)
 
 A `#set` is visible to following lines and to nested blocks. A `#set` inside the

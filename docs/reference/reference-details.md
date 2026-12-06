@@ -344,6 +344,32 @@ data file is automatically treated as missing.
 | **User-defined missing** | Real numeric codes (99 = Don't know, 98 = Refused, −1 = N/A) preserved as values. Exclude them by declaring them: `VARIABLE $q1 MISSING 99 END VARIABLE`. Effect: the code's stub is removed and those respondents drop out of the base. |
 | **SPSS `.sav` missing ranges** | Intentionally **not** read — declare missing codes in the script (or a `CODEBOOK`), so scripts behave identically across CSV / Triple-S / ASCII / MDD, which have no "missing range" concept. |
 
+A declared `MISSING` code is **never used as a number**: `RECODE`, `COMPUTE`, `AGGREGATE` and `STACK` keep
+it missing in their results (see [RECODE](data-preparation.md#14-recode-value-remap),
+[AGGREGATE](data-input.md#aggregate) and [STACK](data-preparation.md#stack-missing)).
+
+**A text answer can be missing too.** A text answer that a **codebook file** marks `MISSING`
+(`"missing": ["DK"]`) has no row and no banner column, and is out of the base. The text must match
+exactly: `dk` and ` DK` are other answers than `DK`. An inline `VARIABLE … MISSING` takes numbers only.
+
+---
+
+## 31a. Run messages: warnings and notes {#run-messages}
+
+A run can say things the tables do not: a stat that was not computed, codes left out of a base, what a `MERGE`
+found, a `MISSING` code that was moved. They are **never printed on a table**.
+
+- **One list at the end.** `mrscript run`, `export`, `export-data` and `project run` end with one list of
+  warnings. Warnings that differ only by table share one line with the table numbers. Progress lines, timing
+  lines and log lines that repeat a listed message are not printed. Set `MRSCRIPT_LOG_LEVEL=INFO` (or a log
+  file or JSON logs) to see every log line as before. A run that fails prints the list it found before its
+  `error:` line, also when an export file cannot be written.
+- **Warnings and notes.** A *warning* is something that may make a figure wrong or missing (nobody found by a
+  `MERGE`, an unlabelled code left out of a base). A *note* is information (a `MERGE` that found most people).
+- **`audit.json`** holds every warning and note in full (`run_summary.warnings`, `run_summary.notes`).
+- **The desktop's Problems panel** lists the warnings, with the notes below them. Notes alone do not open the
+  panel. A run's messages stay until you edit the script or run again, also after a very short run.
+
 ---
 
 ## 32. STATS modes — inherit / override / merge {#stats-modes}

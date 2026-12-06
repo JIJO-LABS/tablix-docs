@@ -43,9 +43,9 @@ END TABLE    END BANNER   END DEFINE   END RIM   END AUTOTAB   ENDNET   ENDHEADI
 | Context | Clauses |
 |---------|---------|
 | `SOURCE` | `AS`  `DATA`  `CODEBOOK`  `SCHEMA`  `SHEET`  `LABEL`  `CODE`  (+ optional name) |
-| `JOIN` | `WITH`  `ON`  `%RESPID`  `TYPE` (left \| inner) |
+| `JOIN` | `WITH`  `ON`  `%RESPID`  `TYPE` (left \| inner)  `IGNORE_CASE` |
 | `APPEND` | `AS @var` (produces a source-tag variable) |
-| `MERGE` | `AS`  `SHEET`  `ON`  `KEY`  `PREFIX`  `TYPE` (left \| inner) — chainable, in-script-order file join |
+| `MERGE` | `AS`  `SHEET`  `ON`  `KEY`  `PREFIX`  `TYPE` (left \| inner)  `IGNORE_CASE` — chainable, in-script-order file join |
 | `CONFIG` | `OUTPUT`  `SIG_CONFIDENCE`  `SIG_CORRECTION` (none \| bonferroni \| bh)  `SIG_COMPARE`  `SIG_TAILS` (1 \| 2)  `SIG_MEAN_TEST` (exact_t \| normal \| pooled_t)  `SIG_DEFF`  `SIG_PAIRED` (true \| false)  `SIG_MIN_BASE` (n [EFFECTIVE] [PERCENT_ONLY])  `SIG_MARKERS` (letters \| plus_minus)  `WEIGHTED_STD_DEV` (effective \| sum_weights)  `MISSING_TREATMENT`  `DEFAULT_STATS`  `SUPPRESS_STACKED_SIG`  `SUPPRESS_GRID_SIG`  `SUPPRESS_WAVE_SIG` |
 | `FORMAT` / `TABLE` shared | `STATS`  `BANNER`  `WEIGHT`  `BASE_LABEL`  `SIG_ROW_LABEL`  `BASE_DESCRIPTION`  `FOOTER`  `THOUSANDS_SEPARATOR`  `MIN_BASE`  `CONFIDENTIAL`  `BLANK_SUPPRESS` (row \| col \| both \| none)  `SUPPRESS_EMPTY`  `AUTONUMBER`  `RANKING`  `SORT` (`ASC`/`DESC`/`ON`/`TOTAL`)  `SHOW_TOTAL`  `SHOW_EFFECTIVE_BASE`  `MAX_COL_WIDTH`  `DECIMALS`  `PCT_DECIMALS`  `COUNT_DECIMALS`  `MEAN_DECIMALS`  `PCT_SIGN`  `NPS PROMOTERS lo..hi DETRACTORS lo..hi`  `NPS_DECIMALS` |
 | `TABLE`-only | `STUBS`  `DISTRIBUTION` (`var` [`CUMULATIVE` [`REVERSE`]] [`DESC`], … [`ROWS FROM` `$a, $b, …`])  `ADD`  `SECTION LABEL`  `LEVEL`  `BASE`  `FILTER`  `SHEET`  `SIG_CONFIDENCE` (this table's own level)  `STATS_ONLY`  `NAME`  `INDEX` (`ON $var=code` \| `ON TOTAL`) |

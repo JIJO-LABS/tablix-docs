@@ -220,8 +220,13 @@ SPREAD @name FROM $slot1, $slot2, ...  [CODES <codeframe>] [LABEL "text"]
 ```
 
 - **`FROM $slot1, $slot2, …`** — the answer-slot variables (any order; at least one,
-  usually all the slots of the question). Slots must be categorical / coded — an
-  `open_end` (text) slot is rejected.
+  usually all the slots of the question). A slot may hold **numbers typed as text**
+  (`"3"`, `" 12 "`): `SPREAD` reads them as the numbers 3 and 12. A plain number is digits
+  with an optional sign and decimal part; spaces around it are ignored and a cell of
+  spaces only is empty. Anything else (`3a`, `3,5`, `-`, `1e3`, free text) **stops the run**
+  and shows the first 5 cells: file (and sheet), column, key and value. The column itself
+  stays text; only `SPREAD` reads the numbers. A column of numbers declared `TYPE open_end`
+  is refused.
 - **`CODES lo..hi | c1, c2, …`** *(optional)* — an explicit, closed codeframe: one stub
   per listed code, **in the given order**, even at 0 count. Ranges and single codes mix
   freely and duplicates are dropped:
@@ -234,7 +239,10 @@ SPREAD @name FROM $slot1, $slot2, ...  [CODES <codeframe>] [LABEL "text"]
   Give `CODES` when the full frame matters — e.g. a coded open-end where every theme
   should show even at 0, or a chained `NET`/`DERIVE` that references a specific code
   and needs it to always validate. Labels still come from the slots' value labels where
-  present; a code with none gets a bare-number label.
+  present; a code with none gets a bare-number label. A code the slots hold that `CODES`
+  does not list is **reported** (the codes, the columns and the number of respondents) and the
+  run carries on; the tables are as before. A code declared `MISSING` is not reported. A `0`
+  typed for an empty slot is reported unless you list it or declare it `MISSING`.
 - **`LABEL "text"`** *(optional)* — the variable label; defaults to the bare `@name`.
 
 The result is an **ordinary multi-response variable** (exactly like a `DERIVE` list):
@@ -378,6 +386,27 @@ Tablix stops the run, and says what to move, instead of giving numbers from the 
 
 A `DERIVE` below the `STACK` that reads the stack's own `MAP` targets is different: it is
 built inside the stacked data (see [Stacked DERIVEs](#stacked-derives) below).
+
+A stacked table that inherits its `FORMAT BANNER` and names a variable made **below** the `STACK`
+stops, with the variable and the line to move. (It used to print a Total column only.)
+
+### `MISSING` codes in a STACK {#stack-missing}
+
+Each source's `MISSING` codes apply to **its own part** of the stack. Declaring `MISSING 99` on
+the first source no longer covers the others: declare it on each source.
+
+- When a code is missing in **some** sources only, the run says so. It names the code, the sources
+  that declare it, the sources where it is not missing and how many answers hold it there. It then
+  tells you to declare `MISSING` on those sources too, if you want the answers out as well.
+- Where another source holds the same code as a real answer, the stacked table counts it as an
+  answer in that source's rows and keeps it out in the others. The row takes its label from the
+  first source that counts the code. If that source has no label for it, `STUBS` tables and banners
+  have no row or column for those answers, and the message tells you to label the code there, or to
+  declare it `MISSING` there to leave the answers out.
+- `WHERE`, `FILTER` and `SORT … ON` read the untouched column, so a condition still sees the code.
+- **Numbers stacked with coded answers** make a coded variable: it takes the labels of all sources,
+  and a mean needs `SCORE`.
+- `STATS_EXCLUDE` codes of any source stay out of means.
 
 ### 12a. Single-axis STACK — uniform rotation
 
@@ -713,6 +742,29 @@ Labels are optional per rule. When any label is supplied (or the source was alre
 categorical), `RECODE` rebuilds the target's value labels / stubs; a label-less
 numeric column stays numeric with its values simply remapped.
 
+**`MISSING` codes.** A code declared `MISSING` stays missing after a `RECODE`, whichever code it
+is:
+
+- A missing code the rules **do not name** keeps its mark, and `ELSE` does **not** take it
+  (the value stays, so a `WHERE` can still test it).
+- A missing code the rules recode **to itself, or to another missing code**, stays missing.
+- A missing code the rules **move to a counted value** is counted there, and the run says so
+  (`MISSING code 98 was moved to 9, which is counted as an answer`). Leave the code out of the
+  `RECODE` to keep those answers out.
+- Answers sent **to** a missing code with **no new label** are missing, and the run says how many.
+  Add a label (below) or send them to a code that is not missing.
+
+**A new label on a missing code makes a counted category.** `RECODE $q (1 -> 1 "Yes") (2, 3 -> 9 "Not yes")`
+with `9` declared `MISSING` gives "Not yes" as a real row, counted in the base. The answers that were
+already on code 9 (the old "Don't know") are left **empty** so they stay out; the run says how many.
+In place (no `INTO`) they become empty in the column itself, so a later `DROP ROWS` or `EXPORT DATA` sees the
+new category. To count them in the new category, name `9` among the rule's sources. An old `SCORE` on that code
+is dropped. `ELSE 9 "Not yes"` works the same way, and it also takes respondents who gave no answer. The
+same label, or a rename of the code on its own (`9 -> 9 "x"`), changes nothing: the code stays missing.
+
+A code in `STATS_EXCLUDE` keeps its rule on every copy. A code that a `RECODE` moves is used in means at its
+new value, and the run says so; a new label on such a code stays out of means.
+
 ```mrs
 // Collapse a 1–5 scale into Bottom / Top, with labels, into a new column
 RECODE $q1 (1,2,3 -> 1 "Bottom 3") (4,5 -> 2 "Top 2") INTO @q1_top2
@@ -816,6 +868,9 @@ COMPUTE @n_aware = count(@aware)              // #brands each respondent knows
 The result is a numeric variable — tabulate it with `DISTRIBUTION` or summary stats
 (`mean`, `std_dev`, …). Division by zero / nulls follow normal numeric rules
 (infinity / null); guard inputs if that matters.
+
+A code declared `MISSING` (or `STATS_EXCLUDE`) is read as **no answer**: `COMPUTE @x = $a + $b` is blank when
+`$a` is 99 and 99 is missing, and `max` / `min` skip it as they skip a blank.
 
 !!! tip "Average number of items picked in a multi-select"
     Both storage layouts end at `STATS mean`:

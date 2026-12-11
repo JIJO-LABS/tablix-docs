@@ -4,6 +4,7 @@
 
 ```mrs
 SOURCE [name] "file" [AS fmt] [DATA "companion"] [CODEBOOK "book"] [SCHEMA "layout"]
+       [MAP $var (old -> new) ...]
 ```
 
 Declares a data file. A script may declare one `SOURCE` (the common case) or several
@@ -20,6 +21,7 @@ named `SOURCE`s combined with `APPEND` / `JOIN` (see [§7](#append--join)).
 | `SCHEMA "file"` | Fixed-width column layout file for the `ascii` format. |
 | `LABEL "text"` | Display label for this source (used in wave/source tagging). Defaults to the source's name. Only meaningful with `APPEND … AS @var` ([§7](#append--join)). |
 | `CODE n` | Integer tag for this source (used in wave/source tagging). Defaults to sequential numbering starting at 1. Only meaningful with `APPEND … AS @var` ([§7](#append--join)). |
+| `MAP $var (old -> new) …` | Moves this file's answer codes for one question into the codeframe the other files use, before the files are combined. Only for a file that is combined with `APPEND` or `JOIN`; see [When the waves label an answer differently](#source-map). |
 
 ### Formats
 
@@ -256,8 +258,9 @@ APPEND name1, name2 [, name3 ...] [AS @var]
 ```
 
 Concatenates the rows of the named datasets, unioning columns (a column missing from
-one file is null-filled there). Variable metadata is merged; the first file's
-definition wins on shared columns.
+one file is null-filled there). Variable metadata is merged. Where the files disagree on what an
+answer is called, or on its score, the run stops and says so (see
+[When the waves label an answer differently](#source-map)).
 
 **Files read by different loaders stack cleanly.** The same number is not stored the same way by
 every format: a fixed-width (`ascii`) file reads whole-number codes as integers, an SPSS file reads
@@ -290,8 +293,8 @@ marks `MISSING` has no row and no banner column (see [Missing values](reference-
 !!! note "Combined files are cached, and the cache follows every file it read"
     A combined result (`APPEND` or `JOIN`) is saved in a `.tablix` folder beside the first data file, so the
     next run starts faster. The saved copy is used only while **nothing it was built from has changed**: every
-    data file, layout (`SCHEMA`), `CODEBOOK` and sheet, the `SOURCE` names, `AS`, the `JOIN` column and the
-    Tablix version. Edit any of them and the files are read again. Something Tablix cannot copy exactly is
+    data file, layout (`SCHEMA`), `CODEBOOK` and sheet, the `SOURCE` names, `AS`, every `MAP`, the labels the
+    script gives in `VARIABLE` blocks, the `JOIN` column and the Tablix version. Edit any of them and the files are read again. Something Tablix cannot copy exactly is
     never cached. A cache that cannot be written does not stop the run. The first run after you upgrade
     Tablix is slower, because older copies are not read again.
 
@@ -307,6 +310,56 @@ SOURCE w2 'wave2.sav'  LABEL 'February'  CODE 2
 APPEND w1, w2 AS @wave
 TABLE 'Gender (both waves)' STUBS $gender BANNER @wave END TABLE
 ```
+
+### When the waves label an answer differently {#source-map}
+
+Waves of one questionnaire do not always keep the same answer codes. `APPEND` compares the
+answer lists of the files and **stops** when they disagree. It names every column and code
+at once, and it never guesses. There are two kinds of disagreement:
+
+- **One code, two labels.** Code 1 is "A" in wave 1 and "D" in wave 2.
+- **One label, two codes.** "B" is code 2 in waves 1 and 2, and code 4 in wave 3. Without this
+  check the table would show "B" twice, once per code, and nothing would warn you.
+
+A file that holds one label on two codes itself, such as two "Other" codes, is left alone. So is a
+label on codes that are all `MISSING` (in the files, or in a `VARIABLE` block of the script). A
+`MISSING` code that shares its label with a counted code in another file is a stop.
+
+To fix it, write a `MAP` on the `SOURCE` line of the file that differs. It moves that file's codes
+into the codeframe the other files use, before they are combined:
+
+```mrs
+SOURCE w1 'wave1.sav'
+SOURCE w2 'wave2.sav'  MAP $Q1 (1 -> 101)
+SOURCE w3 'wave3.sav'  MAP $Q1 (1 -> 101) (4 -> 2)
+APPEND w1, w2, w3 AS @wave
+TABLE 'Q1 by wave' STUBS $Q1 BANNER @wave END TABLE
+```
+
+Here "A" (code 1 in wave 1) and "D" (code 1 in waves 2 and 3) are different answers, so "D" moves to
+code 101. Wave 3 also calls "B" code 4, so that moves back to code 2.
+
+| Rule | |
+|---|---|
+| Form | `MAP $var (old -> new) (old, old -> new) …`. Several old codes may go to one new code. A `MAP` for a second question is a second `MAP`. |
+| New codes | You write them. Use a number nobody uses yet; 101 and up is a good habit. |
+| One pass | The old codes are read once, so `(1 -> 4) (4 -> 1)` swaps the two. Nothing chains. |
+| What moves | The answer's label and its `MISSING`, `STATS_EXCLUDE` and `SCORE` marks move with the code. |
+| Codes you do not name | They keep their value. |
+| After the maps | Every code must have one label, and every label one code, across the files. If not, the run stops again and says which. |
+| Two codes into one | If this file gives them different labels or marks, the run stops. If you mean it, give the new code one label in a `VARIABLE` block (`VALUE 2 "B"`). |
+| Row order | Rows print in code order, as for any question. |
+| What it applies to | A single-answer or scale question (a column of whole-number codes). Not a multi-select, text, a column with decimal codes (1.5), or the `%RESPID` or `JOIN` key column. |
+| One file only | A `MAP` on a file that is not combined is an error: use `RECODE … INTO` on the data. |
+
+The run says what each `MAP` moved and how many people it touched (a note, never on a table). A code
+in a `MAP` that is in neither the file's data nor its labels is reported as a possible typo and moves
+nobody. A code that one file marks `MISSING` and another counts is `MISSING` in the combined file;
+the run says so in a note. With a
+`JOIN`, a `MAP` on the added file is a plain recode of that file's column before the join.
+
+!!! tip "Many waves"
+    In a `.mrst` script, one `MAP` per wave can be written once with `#for` and `#if` on the wave name.
 
 ### JOIN — add columns (profiling / more variables)
 

@@ -42,7 +42,7 @@ END TABLE    END BANNER   END DEFINE   END RIM   END AUTOTAB   ENDNET   ENDHEADI
 
 | Context | Clauses |
 |---------|---------|
-| `SOURCE` | `AS`  `DATA`  `CODEBOOK`  `SCHEMA`  `SHEET`  `LABEL`  `CODE`  (+ optional name) |
+| `SOURCE` | `AS`  `DATA`  `CODEBOOK`  `SCHEMA`  `SHEET`  `LABEL`  `CODE`  `MAP`  (+ optional name) |
 | `JOIN` | `WITH`  `ON`  `%RESPID`  `TYPE` (left \| inner)  `IGNORE_CASE` |
 | `APPEND` | `AS @var` (produces a source-tag variable) |
 | `MERGE` | `AS`  `SHEET`  `ON`  `KEY`  `PREFIX`  `TYPE` (left \| inner)  `IGNORE_CASE` — chainable, in-script-order file join |

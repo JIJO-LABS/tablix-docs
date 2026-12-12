@@ -6,6 +6,7 @@
 
 ```text
 SET   DEFINE … END DEFINE   CALL          (text substitution + macro inlining)
+DEFINE name(p, q = "default")   &p   &(p)text   CALL name(p=value, q="text")   (a block with named parameters)
 ```
 
 ### Authoring layer (.mrst → .mrs, transpiled before everything below)

@@ -86,6 +86,8 @@
         { className: "string", begin: '"', end: '"' },
         // source / derived / reserved variables  ($var  @var  %RESPID)
         { className: "variable", begin: /[$@%][A-Za-z_][A-Za-z0-9_]*/ },
+        // a DEFINE parameter: &name  or  &(name) to join it to the text after it
+        { className: "variable", begin: /&(?:\([A-Za-z_]\w*\)|[A-Za-z_]\w*)/ },
         // authoring-layer directives (#for, #if, ...) and interpolation {name}
         { className: "meta", begin: /^\s*#[A-Za-z]+/ },
         { className: "subst", begin: /\{/, end: /\}/ },

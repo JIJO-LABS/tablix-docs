@@ -366,7 +366,9 @@ produces one Total-only slide. Each slide carries:
 !!! warning "Only plain banner tables are charted in v1"
 
     `TYPE GRID`, `TYPE SUMMARY` / `TYPE TURF` value-row tables, numeric sections
-    (incl. `INDEX` / `MANIP` computed-value tables), and `STATS_ONLY` tables are
+    (incl. `INDEX` / `MANIP` computed-value tables), `STATS_ONLY` tables, a
+    `BANKED_TABLE` (it has no banner and no Total column to chart), and a table
+    whose banner has no Total column and is wider than the banner limit below are
     **skipped** — never rendered badly — with a warning printed after export (and
     shown in the desktop's Problems panel). Those tables still render fully in the
     Excel / CSV / HTML / text outputs; the PowerPoint deck is a curated subset, not

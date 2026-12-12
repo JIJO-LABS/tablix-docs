@@ -492,7 +492,9 @@ sign, like an `INDEX` / `MANIP` computed-value table; the header names the unit)
 | **one derived list** `@brands` | one item **per stub code** of a `DERIVE` multi-response var | the respondent's list contains that code |
 | **one single_punch** `$fav` | one item **per value code** | `var = code` (TURF over a single-choice question) |
 
-There must be **≥ 2 items**. Item labels come from the variable / value / stub labels.
+There must be **≥ 2 items**. Item labels come from the variable / value / stub labels. A variable that holds a list of
+codes (a `DERIVE` variable or a multi-answer column) can only be used **alone**, as in the second row; naming it
+next to other items stops the run with a message that names it.
 
 #### Clauses
 

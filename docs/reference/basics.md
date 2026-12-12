@@ -221,7 +221,7 @@ Two rules:
 `SET` is the better fit for a one-line clause tail because it keeps the whole
 `TABLE … END TABLE` on one line.
 
-### DEFINE / CALL — macro inlining
+### DEFINE / CALL — reusable blocks
 
 ```mrs
 DEFINE block_name
@@ -234,8 +234,8 @@ CALL block_name                  // on its own line
 The `DEFINE` body is inlined verbatim at every `CALL` site — reuse a common stub
 list, banner, or table block without copy-paste. Macro bodies may use `SET` variables
 (`SET` runs first). `DEFINE` / `END DEFINE` and `CALL` must each sit on their own
-line; an unknown `CALL` leaves an error comment. Nesting (`DEFINE` inside `DEFINE`,
-or `CALL` inside a body) is not supported.
+line. A `CALL` of a block that does not exist stops the run and names the block. Nesting
+(`DEFINE` inside `DEFINE`, or `CALL` inside a body) is not supported.
 
 ```mrs
 DEFINE std_demos
@@ -247,6 +247,59 @@ TABLE 'Awareness'
   BANNER $wave
 END TABLE
 ```
+
+#### Blocks with parameters
+
+Put the parameters in brackets after the name, and write `&name` where a value goes.
+A parameter written `name = "text"` has a default and may be left out of the `CALL`.
+
+```mrs
+DEFINE single(var, title, filter = "", base = "Total interviews")
+TABLE "&title"
+  STUBS &var
+  &filter
+  BASE_DESCRIPTION "&base"
+END TABLE
+END DEFINE
+
+CALL single(var=$S1, title="S1. Gender")
+CALL single(var=$S2, title="S2. Age, men", filter="FILTER $S1 = 1")
+```
+
+* **Every value is given with its name**, in any order: `title="S1. Gender"`. A bare
+  `CALL single($S1, "S1")` stops, and the message shows the named form.
+* A value is **one word** (`$S1`, `@x`, `12`) or **one quoted text**. A quoted text is
+  one value whatever it holds (commas, brackets, `=`). Its outer quotes are not pasted,
+  so the body writes the quotes it needs (`TABLE "&title"`). The value of a table title
+  therefore cannot hold the quote the body puts round it.
+* **An empty value pastes nothing.** To make a clause optional, let the value carry its
+  keyword (`filter="FILTER $S1 = 1"`) and write `&filter` alone on its line.
+* **`&(name)` joins a value to the text next to it:** `$&(q)_&n` with `q=q3, n=1` gives
+  `$q3_1`.
+* A parameter with no default must be given. A missing, unknown or repeated name stops
+  the run, naming the block and the `CALL` line. So does an `&word` in the body that is
+  not a parameter (a typo); inside quotes it stays text, so `"P&G"` is safe.
+* **A mistake inside a block is reported on the `CALL` line**, with the block's name:
+  `(line 17) in CALL single`. Lines after a `DEFINE` or `CALL` keep their own numbers.
+* A block that makes a `@` variable must take the name from a parameter
+  (`DERIVE @&(var)_T`). Two `CALL`s that make the same name stop the run, naming both
+  `CALL` lines.
+* `DEFINE name` and `CALL name` with no brackets work as before.
+
+In a `.mrst`, a `CALL` works inside `#for`, and the block can be chosen by a value, so
+one line picks the table kind:
+
+```mrst
+// `single` and `rating` are DEFINE blocks written above
+#set kinds = single, rating
+#set vars  = $S1, $Q5
+#for i in 1..2
+CALL {kinds[i]}(var={vars[i]}, title="Q{i}")
+#endfor
+```
+
+`{name}` values (`#set`, loop variables, `SET`) are filled in **before** a block runs, so
+a parameter is written `&name`, never `{name}`.
 
 ---
 
@@ -312,7 +365,9 @@ Each block has its **own typed closer** — `#endfor` for `#for`, `#endif` for `
 There is no generic `#end`; a mismatched closer is an error, so nesting stays
 unambiguous. A `#set` scalar is read as `{NAME}`; a comma value
 (`#set brands = coke, pepsi`) is a list that `#for` can iterate; a quoted value keeps
-its commas (`#set t = "A, B"` is one scalar).
+its commas (`#set t = "A, B"` is one scalar). A name is looked up **once**: in `{MAP_{w}}` the inner `{w}` is filled
+in and the result, say `{MAP_w2}`, stays as text, so the run stops with a message that names it. Choose by value with
+`#if` instead (`#if {w} == "w2"`).
 
 ### Long lists across several lines — `#set NAME = [ … ]` {#set-brackets}
 

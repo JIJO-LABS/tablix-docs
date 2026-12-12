@@ -734,13 +734,29 @@ RECODE $var (sources -> dest ['label']) ... [ELSE n ['label']] [INTO @new]
 
 Remaps sets of old codes to new ones **simultaneously** (every branch tests the
 original value — rules do not cascade). In place by default; `INTO @new` writes a new
-column (its name must not be the name of a data column). `ELSE` recodes any unmatched
-value (omit `ELSE` to keep them as-is). An in-place `RECODE` must be written
+column (its name must not be the name of a data column). `ELSE` recodes any other
+**answer** (omit `ELSE` to keep them as-is). An in-place `RECODE` must be written
 [above any `STACK` block](#before-a-stack).
 
 Labels are optional per rule. When any label is supplied (or the source was already
 categorical), `RECODE` rebuilds the target's value labels / stubs; a label-less
 numeric column stays numeric with its values simply remapped.
+
+**A blank stays blank.** `ELSE` does not take people who gave no answer, so they stay out of the base. The run says how
+many were left blank. To count them with the `ELSE` code, add an `EDIT` **after** the `RECODE`, writing into its
+result:
+
+```mrs
+RECODE $region (1,2 -> 1 "Metro") (3,4 -> 2 "Non-metro") ELSE 9 "Other" INTO @area
+EDIT @area SET 9 WHERE $region MISSING                           // the blanks
+```
+
+With no `INTO`, write `$region` in both places. Do not put the `EDIT` of `$region` before a `RECODE ... INTO`: it
+changes `$region` itself, and so every other table of it.
+
+!!! note "Changed in 0.10.7"
+    Up to 0.10.6 `ELSE` also took the blanks, so a script that has `ELSE` on a question with blanks now shows a smaller
+    `ELSE` row and a smaller base.
 
 **`MISSING` codes.** A code declared `MISSING` stays missing after a `RECODE`, whichever code it
 is:
@@ -759,7 +775,7 @@ with `9` declared `MISSING` gives "Not yes" as a real row, counted in the base. 
 already on code 9 (the old "Don't know") are left **empty** so they stay out; the run says how many.
 In place (no `INTO`) they become empty in the column itself, so a later `DROP ROWS` or `EXPORT DATA` sees the
 new category. To count them in the new category, name `9` among the rule's sources. An old `SCORE` on that code
-is dropped. `ELSE 9 "Not yes"` works the same way, and it also takes respondents who gave no answer. The
+is dropped. `ELSE 9 "Not yes"` works the same way (a blank still stays blank). The
 same label, or a rename of the code on its own (`9 -> 9 "x"`), changes nothing: the code stays missing.
 
 A code in `STATS_EXCLUDE` keeps its rule on every copy. A code that a `RECODE` moves is used in means at its

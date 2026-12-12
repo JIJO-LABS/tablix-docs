@@ -83,6 +83,25 @@ never above the unweighted base, and the more uneven the weights the lower it is
 uneven weights do not make a difference look more certain than the data allows. `MIN_BASE` masking uses the
 unweighted base.
 
+<span id="show-base"></span>**`SHOW_BASE true|false`** (`FORMAT` or per `TABLE`; the table wins; default **`true`**): `false` leaves out
+the whole base block (**Base**, or all the rows of a weighted table) in every format. Nothing else changes:
+percentages, means, significance letters and `MIN_BASE` masks are the same. The Excel Index shows no `N` for the table
+and a PowerPoint slide has no `(n=...)`. The notes under the table no longer name a hidden row: *"Percentages are on
+the weighted base."* and *"... where the unweighted base is under N."* A table made with `ADDTAB`, `BANKED_TABLE` or
+`MANIP` follows its first source.
+
+Use it where the base row does not belong to the figures, mostly a `TYPE SUMMARY`, whose statements each have their
+own base:
+
+```mrs
+TABLE 'Agreement: Top 2 Box' TYPE SUMMARY
+  STATEMENTS @easy, @value, @recommend
+  MEASURE NET (4, 5) 'Top-2-Box'
+  MEASURE base 'Answered'          // each statement's own base
+  SHOW_BASE false                  // no table-wide Base row above them
+END TABLE
+```
+
 **`SHOW_EFFECTIVE_BASE true|false`** (`FORMAT` or per `TABLE`; the table wins; default **`false`**): the **Effective
 base** row is printed only when it is `true`. It changes the display only: the effective base is still computed and
 significance is still tested on it. It applies to every format (text, Excel, CSV, HTML, Markdown, JSON Lines, the AI
@@ -108,9 +127,9 @@ percentage is on the row's total).
 On a `TYPE SUMMARY` table it reads *"Percentages are on each statement's own weighted base. Significance
 is tested on each statement's effective base."* (a statement's percentages are not over the table's
 Base row; see `MEASURE base` in [special tables](tables.md#summary)). With `MIN_BASE` a further line says
-*"Counts and percentages are masked (<<) where Base (unwtd) is under N."*, using the mask symbol you chose (a
-mean or a `MEASURE base` row is never masked, and a table of means has no such line; `CONFIDENTIAL` cells are not
-explained). The key follows a `BASE_LABEL` rename. An unweighted table has one **Base** row and no key. The full key is
+*"Counts, percentages and statistics are masked (<<) where Base (unwtd) is under N."*, using the mask symbol you chose (a
+base or a `MEASURE base` row is never masked; see [what is hidden](setup-blocks.md#hidden-figures); `CONFIDENTIAL`
+cells are not explained). The key follows a `BASE_LABEL` rename. An unweighted table has one **Base** row and no key. The full key is
 part of the significance legend. It replaces the older line "Significance computed on the effective base", which
 only the text, Excel and CSV outputs wrote.
 
@@ -201,7 +220,7 @@ sentinel column.
     | `NET` | A NET row (aggregate of stubs; bold in formatters) |
     | `HEADING` | A display-only heading row (blank data cells) |
     | `BASE` | A base row of the section: one row (`stat` `n`), or on a weighted table `weighted_n` (Base (wtd)), `n` (Base (unwtd)) and `effective_n` (Effective base) — see [the same numbers in every format](#same-numbers) |
-    | `STAT_MEAN` / `STAT_STD_DEV` / `STAT_STD_ERROR` / `STAT_SUM` / `STAT_MEDIAN` / `STAT_MODE` / `STAT_QUARTILE` | Summary rows |
+    | `STAT_MEAN` / `STAT_STD_DEV` / `STAT_STD_ERROR` / `STAT_SUM` / `STAT_MEDIAN` / `STAT_MODE` / `STAT_QUARTILE` / `STAT_NPS` | Summary rows. A row that holds one figure (a `MANIP` or `INDEX` result, named after its answer in `label`) is a `STAT_MEAN` row with `stat` `mean` |
     | `SIG_LEGEND` | Significance legend (one row per legend line, per table) |
     | `FOOTER` | Table footer; one row per newline in the FOOTER clause |
 
@@ -280,8 +299,9 @@ hyperlinks to each table), followed by either:
   the headings are taller than 250 points in all: then only column A is frozen, so the rows can still be
   scrolled.
 
-Not fitted yet, and still cut when long: the table's title and base line (on a narrow table), the row that names
-a variable when a table has several, `HEADING` rows, and a cell with many significance letters (eight or more).
+The title, the base line, the notes under a table, the rows that name a variable and `HEADING` rows wrap and grow in
+the same way when they are longer than the table is wide. A significance cell with eight or more letters wraps inside
+its column, so no letter is lost.
 
 The `single_sheet` Index has the columns *No.*, *Title*, *Base*, *N*, *Counts* and *Percentages*.
 **`N` is the unweighted base the table's Total column shows** for the first question,
@@ -295,8 +315,9 @@ the 150 households that were asked it (it used to read 0 whenever the first conc
 **rows** (one per evaluation), not people: 400 people who each rate three products read **N = 1,200**. Add
 `BASE respondents` to the table to count people (see [Choosing the base on a stacked table](tables.md#stacked-base)).
 `GRID` and `BREAKS` tables, and the `ADDTAB`,
-`BANKED_TABLE` and `MANIP` outputs, have no single such number and keep showing their first column's
-base. The `multi_sheet` Index has no `N` column.
+`BANKED_TABLE` and `MANIP` outputs, have no single such number (a `GRID` has a base for each column, a `BREAKS`
+table one for each block), so their **`N` is empty**. So is the `N` of a table with [`SHOW_BASE false`](#show-base).
+The `multi_sheet` Index has no `N` column.
 
 The workbook shows the screen's numbers ([the same numbers in every format](#same-numbers)): under a
 weight the Count sheet holds **weighted counts** and the base block is *Base (wtd)*, *Base (unwtd)* and,

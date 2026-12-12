@@ -309,12 +309,12 @@ the table level ([§17](tables.md)). One `FORMAT` block per script.
 | `BANNER Name` | Default named banner (defined by [§18](tables.md#named-banner)). |
 | `WEIGHT $weight_var` | Default weight variable. |
 | `BASE_LABEL 'text'` | Rename the base/respondents row. |
-| `SIG_ROW_LABEL 'text'` | Label on the dedicated significance-letter row. Default: "Sig indicator" (xlsx/html), blank (text). `''` leaves the label cell blank while the letters row still renders. |
+| `SIG_ROW_LABEL 'text'` | Label on the dedicated significance-letter row. **Blank by default**; `'Sig indicator'` prints those words. `''` on a table switches a global label off. |
 | `BASE_DESCRIPTION 'text'` | Set the `Base: …` identity line for every table (overridable per `TABLE`; both win over `SCOPE LABEL` — see [§19](tables.md#base-description)). |
 | `FOOTER 'text'` | Append a line below every table. |
 | `THOUSANDS_SEPARATOR true\|false` | Comma-group large counts (e.g. `1,234`). |
-| `MIN_BASE n [MASK 'text']` | Mask whole banner columns with base `< n` (mask: `<<`). |
-| `CONFIDENTIAL n [MASK 'text']` | Mask individual cells with count `< n` (mask: `**`). |
+| `MIN_BASE n [MASK 'text']` | Mask whole banner columns with base `< n` (mask: `<<`), statistics included ([what is hidden](#hidden-figures)). |
+| `CONFIDENTIAL n [MASK 'text']` | Mask each figure with fewer than `n` people behind it (mask: `**`) ([what is hidden](#hidden-figures)). |
 | `BLANK_SUPPRESS row\|col\|both\|none` | Hide all-zero rows / zero-base columns within a table. `none` (also written `off`) hides nothing: put it on a **table** to switch a global `row` / `col` / `both` off for that table ([example](tables.md#blank-suppress-none)). |
 | `SUPPRESS_EMPTY true\|false` | Drop the **whole** table when it has no data — every column base is 0 in every section. Surviving tables renumber contiguously. Default `false`. |
 | `AUTONUMBER true\|false` | Number leaf stub rows (`1. 2. 3. …`). |
@@ -323,6 +323,7 @@ the table level ([§17](tables.md)). One `FORMAT` block per script.
 | `SHOW_TOTAL true\|false\|'Label'` | Show/hide/label the leading Total column ([§17](tables.md#total-column)). |
 | `SHOW_SCORES true\|false` | Append each leaf stub's contributing score value in brackets, on tables requesting `mean` ([§28](reference-details.md#show-scores)). Default `true`. |
 | `SHOW_EFFECTIVE_BASE true\|false` | Print the **Effective base** row under the base rows of a weighted table. Default **`false`** (hidden); it changes the display only, significance is still tested on it. See [the three bases](output.md#same-numbers). |
+| `SHOW_BASE true\|false` | Print the base rows of every table. Default **`true`**. `false` leaves them out; no number changes. See [hiding the base rows](output.md#show-base). |
 | `PCT_SIGN true\|false` | Append the `%` sign to percentages (default `true`). `false` renders the bare number (`56` not `56%`). Text renderer only. |
 | `MAX_COL_WIDTH n` | Text-renderer header-wrap cap per data column. |
 | `DECIMALS n` | **Umbrella** decimal places — the fallback for percentages, counts **and** means when the specific directive below is not set. |
@@ -352,9 +353,83 @@ FORMAT
 END FORMAT
 ```
 
+### What `MIN_BASE` and `CONFIDENTIAL` hide {#hidden-figures}
+
+Both can be written in `FORMAT` (every table) or on one `TABLE`.
+
+| Rule | What is hidden |
+|---|---|
+| `MIN_BASE n` | Every count, percentage and statistic in a column whose unweighted base is under `n`: mean, median, quartiles, mode, standard deviation, standard error, sum, `NPS`, Total and Mean Responses. |
+| `CONFIDENTIAL n` | A count or percentage of fewer than `n`, and a statistic with fewer than `n` people behind it. A column with many people keeps its mean even when some of its single answers are hidden. |
+
+- The people behind a **statistic** are the respondents who have a value. "Don't know" and other
+  excluded answers do not count. One person with several answers (stacked data, `ADD`,
+  multi-response) counts once.
+- With `ADD` or stacked data, a **count** is still judged by the number of answers.
+- `MIN_BASE` reads the table's Base row. On a summary table, a statement that few people answered
+  still shows its figures when the column is large.
+- A base is never hidden: the **Base** rows and the `MEASURE base` rows of a summary table stay.
+- A hidden figure shows the mask and has no significance letters. A shown figure has no letter that
+  names a hidden one either: a letter says "higher than that column", and that would say something
+  about the hidden column. A mark against the Total or the rest of the sample (`SIG_COMPARE total`,
+  `SIG_MARKERS plus_minus`) stays.
+- A table made from other tables hides what its sources hide. In a `BANKED_TABLE` each source's columns
+  follow that source's own `MIN_BASE` / `CONFIDENTIAL`; when the sources have different rules the banked
+  table prints `<<` for every hidden figure. `ADDTAB` uses the strictest rule of the tables it adds,
+  read on the added numbers (12 people and 3 people make 15).
+- A hidden figure never decides what the table shows: `BLANK_SUPPRESS row` and `SUPPRESS_EMPTY` do not
+  look at it, and the `SIG_PAIRED` note leaves out how many column pairs had no differing answers.
+- A `MANIP` or `INDEX` figure built on a hidden figure is hidden too. For `INDEX` this includes
+  the reference column's figure.
+- A figure that does not exist (the standard deviation of one person) stays blank.
+- Every output follows: text, HTML, Excel, CSV, JSON Lines, Markdown and PowerPoint.
+
+In this table 40 people live in the North and 3 in the South:
+
+```mrs
+VARIABLE $rating
+  SCORE 1..5
+END VARIABLE
+
+TABLE "Rating by city" STUBS $rating BANNER $city STATS n, col_pct, mean
+  MIN_BASE 30
+END TABLE
+```
+
+```text
+                                            city
+                                      ----------------
+                               Total     North   South
+
+Base                              43        40       3
+                             -------   ------- -------
+
+  Very poor [1]                    4         4      <<
+                                  9%       10%      <<
+
+  Poor [2]                         6         6      <<
+                                 14%       15%      <<
+
+  Fair [3]                        10        10      <<
+                                 23%       25%      <<
+
+  Good [4]                        13        12      <<
+                                 30%       30%      <<
+
+  Very good [5]                   10         8      <<
+                                 23%       20%      <<
+
+  Mean                          3.44      3.35      <<
+```
+
+!!! warning "Tablix 0.10.6 and earlier"
+
+    Only counts and percentages were hidden: a small column still printed its mean and other
+    statistics. Run such a table again before you pass it on.
+
 ---
 
-## 10. VARIABLE (source variable metadata overrides) {#variable}
+## 10. VARIABLE (variable metadata overrides) {#variable}
 
 ```mrs
 VARIABLE $source_var
@@ -362,9 +437,51 @@ VARIABLE $source_var
 END VARIABLE
 ```
 
-Overrides metadata for a loaded source variable. Useful especially for CSV columns
-that carry no labels. All clauses are optional. A sidecar `CODEBOOK`
-([§5](data-input.md#source)) is applied first; inline `VARIABLE` wins on any conflict.
+Overrides metadata for a variable. Useful especially for CSV columns that carry no
+labels. All clauses are optional. A sidecar `CODEBOOK` ([§5](data-input.md#source)) is
+applied first; inline `VARIABLE` wins on any conflict.
+
+### Which names it can describe {#variable-names}
+
+| Name | Clauses |
+|------|---------|
+| `$x`, a column of the data | All of them. |
+| `$x`, a column added by [`MERGE`](data-preparation.md), or an `AGGREGATE` result with a new name (`spend_sum`) | All of them. |
+| `$x`, an `AGGREGATE` result under its source's name (`COLUMN $spend SUM` gives `$spend`) | The block describes the source column. `AGGREGATE` adds the function to its label: `Spend (sum)`. |
+| `@x`, a variable the script makes (`COMPUTE`, `RECODE … INTO`, `EDIT … INTO`, `DERIVE`, `SPREAD`, `COMBINE`, `RIM`, a `STACK MAP` target) | `LABEL` only. |
+
+The block takes effect when the step that makes the name runs, wherever you write it,
+and it wins over the label the step gave. A later change in place (`RECODE @x`,
+`EDIT $x`) is not undone by it.
+
+On an `@` name, codes, value labels, scores and missing codes belong to the step that
+makes the variable: write them in the `RECODE` or `DERIVE`.
+
+```mrs
+SOURCE "survey.sav"
+%RESPID = $id
+MERGE "shops.csv" ON %RESPID
+
+VARIABLE $tier                      // a column from the CSV: it has no labels
+  LABEL "Shop tier"
+  VALUE 1 "Gold"
+  VALUE 2 "Silver"
+END VARIABLE
+VARIABLE @yearly LABEL "Spend per year" END VARIABLE
+
+COMPUTE @yearly = $spend * 12
+
+TABLE "Spend by shop tier"
+  STUBS @yearly
+  BANNER $tier
+  STATS mean
+END TABLE
+```
+
+!!! note
+
+    Write `VARIABLE` blocks at the top level of the script. A block inside `SCOPE` stops
+    the run with its line number: move it above `SCOPE`.
 
 | Clause | Meaning |
 |--------|---------|

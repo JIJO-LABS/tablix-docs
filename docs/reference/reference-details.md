@@ -67,7 +67,7 @@ The text-renderer legend names whichever strategy is active beneath the table.
 | `std_error` | Standard error of the mean. |
 | `median` | Median (50th percentile). |
 | `quartile(N)` | Percentile row. **Only `quartile(25)` and `quartile(75)` are built today**; any other N prints no row and the run says so (see the note on requested stats below). |
-| `mode` | Most frequent value. |
+| `mode` | Most frequent value (on a weighted table, the one with the largest total weight). A tie goes to the lowest value. Tablix 0.10.6 and earlier picked a tied weighted mode at random. |
 | `sum` | Σx. |
 | `sum_of_squares` | Σx². |
 | `error_variance` | Σx² / n (or weighted equivalent). |

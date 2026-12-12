@@ -1,10 +1,11 @@
 # 16 · Table-Run Diff
 
 **`mrscript table-diff A B`** compares **two sets of produced tables** — this
-week's run vs last week's, a script before and after an edit — and reports what
-changed: tables added or removed, structural changes (banner columns, stub rows,
-stats, base description), and value shifts (counts, percentages, means, standard
-deviations and the base rows) that exceed configurable thresholds.
+week's run vs last week's, a script before and after an edit — **as they are
+printed**, and reports what changed: tables added or removed, changes of layout and
+wording (banner columns, stub rows, titles, footers, headings, number format), and
+value shifts (counts, percentages, means, standard deviations and the base rows)
+that exceed configurable thresholds.
 
 This is **not** a data diff (`mrscript diff` — Feature #10 — compares two
 *datasets*). `table-diff` compares two *output runs*: the `TableResult`s that a
@@ -15,20 +16,19 @@ $ mrscript table-diff last_week/ this_week/
 
 Comparing: last_week  (4 tables) → this_week  (5 tables)
 
-── TABLES ─────────────────────────────────────────────────────
-  error  Table 4 'Age 18-34' present in 'last_week' but not in 'this_week'
+── TABLES ─────────────────────────────────────────
   error  Table 5 'Awareness' present in 'this_week' but not in 'last_week'
 
-── STRUCTURE ──────────────────────────────────────────────────
+── STRUCTURE ──────────────────────────────────────
   warn   Table 1 'Overall' — Banner column 'Under-30s' removed
-  warn   Table 1 'Overall' — Banner column 'Working Adults' added
 
-── CELL SHIFTS ────────────────────────────────────────────────
-  warn   Table 1 'Overall'  row 'Agree' / col 'Total'   col_pct: 34.0% → 41.0% (+7.0 pp)
-  warn   Table 1 'Overall'  row 'Agree' / col 'Male'    col_pct: 55.0% → 62.0% (+7.0 pp)
-  info   Table 1 'Overall'  row 'Agree' / col 'Female'  col_pct: 32.0% → 33.0% (+1.0 pp)
+── CELL SHIFTS ────────────────────────────────────
+  warn   Table 1 'Overall'  row 'Agree' / col 'Male'    col_pct: 55% → 62% (+7 pp)
+  warn   Table 1 'Overall'  row 'Agree' / col 'Male'    n: 55 → 62 (+7)
+  info   Table 1 'Overall'  row 'Agree' / col 'Female'  col_pct: 32% → 33% (+1 pp)
+  warn   Table 1 'Overall'  row 'Agree' / col 'Female'  n: 32 → 33 (+1)
 
-2 error(s), 3 warn(s), 1 info(s)
+1 error(s), 4 warn(s), 1 info(s)
 ```
 
 ---
@@ -55,6 +55,28 @@ has no column headings for a `GRID`, `TURF` or `BANKED_TABLE` table, so those ce
 cannot be matched: the report says **Cells NOT compared** for that table, as an error.
 Save such a store again. (Up to 0.10.2 these tables were reported as having no
 differences, whatever the numbers.)
+
+---
+
+## What is compared {#printed}
+
+Both runs are laid out as the text, HTML and Excel outputs lay them out, and the two
+layouts are compared:
+
+- **Only what the table prints.** Rows removed by `SUPPRESS`, the count and % lines of a
+  `STATS_ONLY` table and the unweighted counts of a weighted table are not compared.
+- **A hidden figure stays hidden.** A figure masked by `MIN_BASE` or `CONFIDENTIAL`, a
+  statistic included ([what is hidden](setup-blocks.md#hidden-figures)), never shows in the report. Masked in both runs: nothing is said. Masked in one
+  run only: `masked` or `unmasked`, with `hidden` for that side.
+- **The numbers as printed.** A mean of `3.449` against `3.451`, shown with one decimal,
+  is `3.4` against `3.5`: the difference is `0.1`, not `0.002`. The thresholds use that
+  difference too.
+
+!!! warning "Tablix 0.10.6 and earlier"
+
+    The report compared the stored numbers, not the printed table. It could show the
+    real figures of masked cells, reported rows that no table printed, and said
+    nothing about a change of display settings, titles or footers.
 
 ---
 
@@ -96,6 +118,15 @@ are *removed*; unmatched B-tables are *added*.
 | `section_label_changed` | `warn` |
 | `stats_changed` | `info` |
 | `base_changed` | `info` |
+| `title_changed` / `footer_changed` | `info` |
+| `headings_changed` | `info` |
+| `base_label_changed` | `info` |
+| `format_changed` | `info` |
+| `blank_suppress_changed` | `info` |
+| `stats_only_changed` | `warn` |
+| `section_order_changed` | `warn` |
+| `column_order_changed` / `row_order_changed` | `info` |
+| `row_labels_changed` / `mask_changed` / `display_changed` | `info` |
 | `group_changed` | `warn` |
 | `row_changed` | `warn` |
 | `cells_not_compared` | `error` |
@@ -105,6 +136,12 @@ renamed `MEASURE` label or banner variable). Their numbers are still compared.
 `row_changed` means a line is a heading on one side only (a `HEADING` turned into a
 `NET`, or back). `row_added` / `row_removed` also cover the summary rows under a
 table (`Mean`, `Std Dev`, `Median` …), so a renamed one shows as removed and added.
+`headings_changed` is a changed `HEADING` text. `format_changed` is said once per table:
+other decimal places, a `%` sign that came or went, or the thousands separator.
+`section_order_changed` means the table's variables stand in another order.
+`row_labels_changed` is a score shown or hidden beside the labels (`SHOW_SCORES`),
+`mask_changed` another mask text, `display_changed` another `SHEET`, `AUTONUMBER` or
+`SHOW_VAR_NAME`.
 
 ### How rows and columns are matched {#matching}
 
@@ -121,7 +158,9 @@ answer, and a nested banner repeats them under every group.
 The report writes the heading before a label only when the label alone would not say
 which one is meant: `row 'Lowest › q1' / col 'Total'`.
 
-Sections (one per `STUBS` variable) are matched by position.
+Sections (one per `STUBS` variable) are matched by variable, then by label. When one
+section is left on each side and they share a row label, they are taken as the same
+question under a new variable name and compared.
 
 !!! warning "Tablix 0.10.2 and earlier"
 
@@ -131,17 +170,22 @@ Sections (one per `STUBS` variable) are matched by position.
 
 ### Cell shifts (within matched rows × columns)
 
-| Stat | Threshold | Severity |
-|------|-----------|----------|
-| `col_pct`, `row_pct` (only when `STATS` prints it) | `--pct-threshold` (default 2.0 pp) | `warn` if > threshold; `info` if ≤ threshold but a real change (float noise is ignored) |
-| `n` | `--n-threshold` (default 0 = any change) | `warn` |
-| `weighted_n` | `--weighted-n-threshold` (default 0.5) | `warn` |
-| `mean`, `std_dev` (number tables, `SUMMARY` value rows, summary rows) | `--mean-threshold` (default 0.1) | `warn` |
-| `base_n` (the `Base` row) | `--n-threshold` | `warn` |
-| `base_weighted_n` (`Base (wtd)`), `base_effective_n` (only when printed) | `--weighted-n-threshold` | `warn` |
+Every change that shows on the page is listed. The threshold only sets the level:
+`warn` when the difference is **above** it, `info` when it is not.
+
+| Stat | Threshold (above it: `warn`) |
+|------|------------------------------|
+| `col_pct`, `row_pct` (only when `STATS` prints it) | `--pct-threshold` (default 2.0 pp) |
+| `n` | `--n-threshold` (default 0 = any change) |
+| `weighted_n` | `--weighted-n-threshold` (default 0.5) |
+| `mean`, `std_dev` (number tables, `SUMMARY` value rows, summary rows) | `--mean-threshold` (default 0.1) |
+| `base_n` (the `Base` row) | `--n-threshold` |
+| `base_weighted_n` (`Base (wtd)`), `base_effective_n` (only when printed) | `--weighted-n-threshold` |
 
 A value that one side has and the other leaves blank is flagged
-`appeared` / `disappeared` (level `warn`).
+`appeared` / `disappeared`; a cell hidden on one side only is `masked` / `unmasked`
+(all level `warn`). The difference is the difference of the two printed numbers.
+The `--json` report also holds the two printed texts, `a_text` and `b_text`.
 
 ---
 
@@ -226,7 +270,7 @@ END TABLE
 ```
 
 ```
-$ mrscript table-diff v1.mrs v2.mrs --data survey.sav
+$ mrscript table-diff v1.mrs v2.mrs --data-a survey.sav --data-b survey.sav
 
 Comparing: v1.mrs  (1 tables) → v2.mrs  (1 tables)
 
@@ -252,7 +296,8 @@ mrscript table-diff baseline/ new_run/ --fail-on warn
 ## Notes
 
 - Reordering banner columns or stub rows does not create cell shifts (see
-  [How rows and columns are matched](#matching)).
+  [How rows and columns are matched](#matching)); the new order is one `info` line.
+  `--fail-on warn` does not fail on it. Variables in another order are a `warn`.
 - Summary rows (Mean, Std Dev, …) are compared against the `mean_threshold`.
 - The diff reads already-produced `TableResult` objects; it does not re-run the
   tabulation engine, apply weighting, or recompute significance.
@@ -261,15 +306,3 @@ mrscript table-diff baseline/ new_run/ --fail-on warn
   example after a `SIG_CONFIDENCE` change, report no differences.
 - Every table kind is compared: banner, `SUMMARY`, `GRID`, `TURF`, `DISTRIBUTION` and
   the cross-table outputs.
-
-!!! warning "The report compares the stored numbers, not the printed page"
-
-    It also reports changes in numbers a table does **not** print: rows hidden by
-    `SUPPRESS`, the distribution rows of a `STATS_ONLY` table, the unweighted cell
-    counts of a weighted table, and **cells masked by `MIN_BASE` or `CONFIDENTIAL`,
-    whose real figures appear in the report**. Do not pass a diff report to anyone who
-    may not see those figures.
-
-    The other way round, a change of display settings alone is not reported:
-    `SUPPRESS`, `DISPLAY pct_only`, `MIN_BASE`, `CONFIDENTIAL`, decimals, or a renamed
-    table-level `HEADING`.

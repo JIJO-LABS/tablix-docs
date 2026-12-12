@@ -317,6 +317,33 @@ print those bases: one row per statement, per banner column. It can sit anywhere
 among the measures; `MEASURE base ""` gives the flat item-per-row layout. It prints with the
 count decimals (`COUNT_DECIMALS`), and in the CSV its stat is `n` (or `weighted_n`).
 
+**Hiding the Base row.** The leading Base row is not the base of any statement, so a reader can take it for one.
+`SHOW_BASE false` leaves it out; with `MEASURE base` each statement's own base is printed instead
+([hiding the base rows](output.md#show-base)).
+
+#### Nobody answered: blank cells and empty statements {#summary-empty}
+
+A statement that nobody in a column answered has **no figure** there: its box rows, mean and counts are blank, not 0.
+A 0 means that people answered and none of them is in the box. Two settings tidy the table further:
+
+- `SUPPRESS_EMPTY true` leaves out a statement that nobody answered in any column, from every measure block. A table
+  in which no statement was answered is left out of the deck; `BANKED_TABLE` and `MANIP` can still use it if it has
+  people in its base.
+- `BLANK_SUPPRESS col` (or `both`) leaves out a banner column that answered none of the statements. The Total column
+  stays.
+
+Both change only what is shown. `TYPE GRID` tables are not affected.
+
+```mrs
+TABLE 'Service ratings: Top 2 Box' TYPE SUMMARY
+  STATEMENTS @delivery, @fitting, @repair    // nobody has had a repair yet
+  MEASURE NET (4, 5) 'Top-2-Box'
+  MEASURE base 'Answered'
+  BANNER $region
+  SUPPRESS_EMPTY true                         // the repair rows are left out
+END TABLE
+```
+
 #### Boxes: you write the codes {#summary-boxes}
 
 A `NET` counts exactly the codes you list, in every statement of the table. So one
@@ -383,9 +410,18 @@ STATEMENTS @s0, @s1 TO @s9, @s_other   // singles and ranges may mix freely
 
 Expansion is on the **trailing number** only, so both ends must share the same prefix
 (`@Q41_1 TO @Q42_6` is an error rather than a guess), and zero-padding on the lower bound
-is preserved (`@q01 TO @q12` yields `@q01 … @q12`). The range is expanded before
-validation, so a name in the middle of the run that does not exist is reported exactly as
-it would be if you had typed the list out by hand.
+is preserved (`@q01 TO @q12` yields `@q01 … @q12`).
+
+A battery often has gaps in its numbering (a statement was dropped from the
+questionnaire). A number **between** the two ends that has no variable is left out, and
+the run says which:
+
+> `TABLE 'S' (line 9): STATEMENTS $q_2 TO $q_8: 3 numbers are not in the data and left
+> out: 4, 6, 7`
+
+The two ends, and every name you type yourself, must exist **as you type them**: a wrong
+one stops the run (`STATEMENTS $q_2 TO $q_9: $q_9 is not a variable`). Read the warning after a run: a
+number left out because of a typing error elsewhere looks the same as a dropped one.
 
 **Worked example.** With three 1-5 rating items — `rate_1=[3,4,5,3,2,4]`,
 `rate_2=[3,3,4,3,4]` (one non-response), `rate_3=[3,5,3,3,1,4]`:
@@ -511,6 +547,7 @@ merge (`STATS + …`).
 | `SHOW_TOTAL true\|false\|'Label'` | Show (default), hide, or relabel the leading Total column. The Total column is excluded from significance lettering. |
 | `SHOW_SCORES true\|false` | Append each leaf stub's contributing score value in brackets after its label (e.g. `Agree [4]`) — but **only on a table whose `STATS` requests `mean`**; a table without `mean` never shows brackets regardless. The value is the code's declared `SCORE`, or the raw code itself when the variable has no `SCORE` declared anywhere; a code left unscored on a partially-scored variable shows no bracket. NETs and HEADINGs are never annotated. Default **true**. |
 | `SHOW_EFFECTIVE_BASE true\|false` | Print the **Effective base** row under the base rows of a weighted table. Default **`false`** (hidden): a researcher who does not know the term is not shown a number they would ask about. Display only: it is still computed and significance is still tested on it. See [the three bases](output.md#same-numbers). |
+| `SHOW_BASE true\|false` | Print the table's base rows. Default **`true`**. `false` leaves out every base row (all of them on a weighted table); numbers, significance and masks do not change. See [hiding the base rows](output.md#show-base). |
 | `SIG_CONFIDENCE <pct> [, <pct>]` | This table's own significance level(s) in percent, replacing the `CONFIG` ones for this table only (one level, or two for UPPERCASE / lowercase letters). `TABLE` only: `FORMAT` does not take it. See [one table at its own confidence level](setup-blocks.md#sig-confidence-per-table). |
 
 Other `FORMAT` directives may also appear at table level (overriding the `FORMAT`
@@ -522,10 +559,11 @@ default here): `BASE_LABEL`, `SIG_ROW_LABEL`, `BASE_DESCRIPTION` ([§19 Overridi
 
 `SIG_ROW_LABEL 'text'` sets the label on the dedicated significance-letter row
 (the row of A/B/C letters beneath a distribution/NET row or a Mean/summary
-row). Default: "Sig indicator" in xlsx/html; blank in the text renderer. An
-explicit `SIG_ROW_LABEL ''` leaves the label cell blank while the letters row
-itself still renders — distinct from leaving the directive unset. CSV output
-is unaffected (its sig rows carry a `row_type` column, not a display label).
+row). **The label is blank unless you ask for one**; `SIG_ROW_LABEL 'Sig indicator'`
+prints those words (Excel and HTML printed them by default up to 0.10.6). `''` on one
+table switches a global label off. A row with no letters in it stays in place as an
+empty row. CSV output is unaffected (its sig rows carry a `row_type` column, not a
+display label).
 
 ```mrs
 TABLE 'T7. Oral-care concerns by age'
@@ -563,6 +601,11 @@ TABLE 'Penalty analysis, Panel 1'
   BLANK_SUPPRESS none             // shows all its columns and rows, even an empty group
 END TABLE
 ```
+
+**What counts as an empty row.** `BLANK_SUPPRESS row` hides a row only when everything it would print is zero. Under a
+weight a row can hold a weighted count of 0.4: with `COUNT_DECIMALS 1` it prints 0.4 and stays; with whole numbers it
+prints 0 and is hidden, unless its percentage prints something (4%), when it stays. A mean or `MEASURE base` row is
+never hidden while somebody is behind it.
 
 `none` changes nothing else: a table with no data at all is still dropped when
 `SUPPRESS_EMPTY true` is set, and a row marked `SUPPRESS` stays hidden. A table-level `row`,
@@ -897,6 +940,8 @@ those on the combined data if you need them.
 - `NAME` — store handle for the merged table (default: its title).
 - All sources must share the same sections, stub order, and banner columns —
   otherwise the merge raises an error.
+- `MIN_BASE` / `CONFIDENTIAL`: the added table uses the **strictest** limit of the tables it adds,
+  read on the added numbers (see [what they hide](setup-blocks.md#hidden-figures)).
 
 ```mrs
 TABLE 'Satisfaction — Jan' NAME 'Jan' STUBS $q1 BANNER $region STATS col_pct, n END TABLE
@@ -922,12 +967,56 @@ Duplicate column labels (e.g. "Total" in every wave) are disambiguated with the
 source table's title, e.g. `Total (Satisfaction — Jan)`. All sources must share
 the stub source's row layout.
 
+Each source's columns follow that source's own `MIN_BASE` / `CONFIDENTIAL`: a figure its own table hides
+is hidden here too (see [what they hide](setup-blocks.md#hidden-figures)).
+
 ```mrs
 TABLE 'Satisfaction — Jan' NAME 'Jan' STUBS $q1 BANNER $region STATS col_pct, n END TABLE
 TABLE 'Satisfaction — Feb' NAME 'Feb' STUBS $q1 BANNER $region STATS col_pct, n END TABLE
 
 BANKED_TABLE 'Jan' 'Jan', 'Feb' TITLE 'Satisfaction tracker'
 ```
+
+`TYPE SUMMARY` tables go side by side too. Each column keeps the figures of its own source table: box
+percentages, means and `MEASURE base` lines.
+
+```mrs
+TABLE 'Ratings — Jan' NAME 'Jan' TYPE SUMMARY
+  STATEMENTS $q1, $q2
+  MEASURE mean 'Mean score'
+  FILTER $wave = 1
+END TABLE
+
+TABLE 'Ratings — Feb' NAME 'Feb' TYPE SUMMARY
+  STATEMENTS $q1, $q2
+  MEASURE mean 'Mean score'
+  FILTER $wave = 2
+END TABLE
+
+BANKED_TABLE 'Jan' 'Jan', 'Feb' TITLE 'Ratings tracker'
+```
+
+```
+                   Total (Ratings — Jan)    Total (Ratings — Feb)
+Base                                   4                        4
+Mean score
+  Taste                             3.25                     4.50
+  Smell                             3.50                     4.00
+```
+
+**Rows must be of the same kind.** A row that shows one figure (a mean, a `MEASURE base` line, a `MANIP` or
+`INDEX` result, a number question) cannot stand beside a row of counts and percentages: the run stops with a message.
+So use the same `MEASURE` lines in every source. Means can stand beside their change:
+
+```mrs
+MANIP 'Feb' - 'Jan' ON mean NAME 'Change' TITLE 'Change'
+BANKED_TABLE 'Jan' 'Jan', 'Feb', 'Change' TITLE 'Ratings tracker'
+```
+
+!!! note "Changed in 0.10.7"
+
+    Earlier versions printed each statement's base in the mean rows of a banked summary table. Run such a table
+    again.
 
 !!! tip "Simulating waves in one dataset"
 
@@ -968,6 +1057,16 @@ indexed to total*, *brand A as a share of the category*.
 - NET rows are computed like any other row; HEADING rows stay blank; the base row
   is inherited from the **left** source. A cell whose divisor is 0, or where
   either source cell is blank (no base / not applicable), renders **blank**.
+- **A mean has no count.** With `ON n` or `ON weighted_n` (and `SHARE`, which reads counts), the mean and other
+  statistic rows of summary tables and number questions are blank. Box rows and `MEASURE base` lines are worked out
+  as usual. Read the means with `ON mean`:
+
+    ```mrs
+    MANIP 'Feb' - 'Jan' ON n      TITLE 'Change in counts'    // mean rows are blank
+    MANIP 'Feb' - 'Jan' ON mean   TITLE 'Change in means'
+    ```
+
+    Up to 0.10.6 the first of these showed the change in the **base** in the mean rows.
 - Both sources must be declared **earlier** and share the same sections, stub
   order, and banner columns — otherwise the op raises an error.
 - **Chaining:** a derived table's value lives in the `mean` slot, so a later

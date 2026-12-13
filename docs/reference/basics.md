@@ -509,7 +509,9 @@ cannot be used as a value.
 Unknown `{tokens}` pass through unchanged. `{loop.index}` is the table-numbering
 counter.
 
-**One item of a list: `{LIST[n]}`** {#list-items}. `n` counts from 1. It is a number, a loop variable,
+#### One item of a list: `{LIST[n]}` {#list-items}
+
+`n` counts from 1. It is a number, a loop variable,
 `loop.index` (`{LIST[loop.index]}`) or a column (`{LIST[row.n]}`). An empty item keeps its place, so a list can
 hold a row of settings with some left out:
 

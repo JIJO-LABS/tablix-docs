@@ -12,12 +12,12 @@ DEFINE name(p, q = "default")   &p   &(p)text   CALL name(p=value, q="text")   (
 ### Authoring layer (.mrst → .mrs, transpiled before everything below)
 
 ```text
-#for … #endfor   #if / #elif / #else … #endif   #set   #include   (## escapes #)
+#for … #endfor   #if / #elif / #else … #endif   #set   #include   #table NAME … #endtable   (## escapes #)
 #// comment                                                          (comment — stripped at transpile time, whole-line or inline)
 #set NAME = [ item, item, ]                                          (bracketed list — may span lines; a bare // is a comment inside it)
-Loop sources   inline list · #set list · lo..hi range · SHEET("f","Tab") · CSV("f")
-Interpolation  {name}  {row.column}  {loop.index|count|first|last}
-               {name}  on a list pastes it back as "a, b, c" (unquoted);  {name[i]} indexes it, 1-based
+Loop sources   inline list · #set list · #table · lo..hi range · SHEET("f","Tab") · CSV("f")
+Interpolation  {name}  {row.column} (a misspelt column stops)  {loop.index|count|first|last}
+               {name}  on a list pastes it back as "a, b, c" (unquoted);  {name[i]} indexes it, 1-based, empty items counted (#if takes it too; i may be loop.index or row.n)
 ```
 
 ### Top-level statements

@@ -359,6 +359,7 @@ authoring layer does not recognise is passed through untouched.
 | `#elif <cond>` / `#else` | Extra branches within an `#if` |
 | `#set NAME = <value>` | Bind a value (scalar or comma list); `= [ … ]` may span lines ([below](#set-brackets)) |
 | `#include "file.mrst"` | Inline another `.mrst` file |
+| `#table NAME` … `#endtable` | A table with column names, one row per line ([below](#mrst-table)) |
 | `#// comment text` | Authoring-layer comment (see below) |
 
 Each block has its **own typed closer** — `#endfor` for `#for`, `#endif` for `#if`.
@@ -397,6 +398,46 @@ iteration and `{NAME[i]}` indexing behave identically. Three things to know:
   `[` or `]` inside an item isn't supported. `[ … ]` all on one line is accepted too,
   as a purely cosmetic wrapper.
 
+### A table in the script — `#table NAME` … `#endtable` {#mrst-table}
+
+A list of records such as `"single, $S1, S1. Role, ALL, Total interviews"` makes the reader count commas. A
+`#table` gives each value a column name. The first line names the columns, every other line is one row, and `|`
+separates the values:
+
+```mrs
+#table TABLES
+kind   | var   | title           | filter  | codes
+single | $S1   | S1. Role        |         |
+multi  | A_S7_ | S7. Reasons     | $S6 = 3 | 1, 2, 98
+#endtable
+
+#for row in TABLES
+#if {row.kind} == 'single'
+TABLE "{row.title}" STUBS {row.var} END TABLE
+#else
+DERIVE @s7
+#for c in {row.codes}
+  STUB {c} WHERE ${row.var}{c} = 1
+#endfor
+END DERIVE
+TABLE "{row.title}" STUBS @s7 FILTER {row.filter} END TABLE
+#endif
+#endfor
+```
+
+- Spaces around a value are ignored, and a value may be empty. Quotes and commas are part of the value, so a
+  title needs no quotes. `{name}` in a value is filled in where the table stands, as in a `#set`.
+- **Every row is checked against the heading before anything is built.** A value cannot hold `|`: a row with
+  too many values stops the build and says to replace it (for example with `/`). All wrong rows are listed
+  at once. A `|` inside a value in a row that also misses a value keeps the count right and is not seen.
+- Column names follow the tab-plan rule: `Table Title` is read as `{row.table_title}`.
+- A blank line is skipped. `#//`, or `//` after a space, starts a comment, so a value cannot hold a space
+  followed by `//`, quoted or not. A value that starts with `#` is written `##`.
+- A misspelt column stops the build and lists the columns. So does `{row.title}` where `row` is not a row at
+  all, as after a misspelt table name (`#for row in TABLS` reads `TABLS` as one word). A whole table or row,
+  or `{row[1]}`, cannot be used as a value.
+- A table with a heading and no rows runs its `#for` no times. `#set` overrides (`--set`) do not reach a table.
+
 ### Authoring-layer comments {#authoring-layer-comments}
 
 Ordinary `//` and `/* */` comments apply to the **MRScript lines** in a `.mrst` file.
@@ -432,6 +473,7 @@ keeps the full URL.
 | `#set` list | `#set bs = a,b` … `#for b in bs` | each item, as `{b}` |
 | one `{placeholder}` | `#for c in {row.codes}` (a plan cell `1, 2, 3`) | each item of the list in it, as `{c}` |
 | range `lo..hi` | `#for n in 1..20` | each integer, as `{n}` |
+| `#table` | `#for row in TABLES` ([above](#mrst-table)) | one row per table row, as `{row.column}` |
 | `SHEET("f","Tab")` | `#for row in SHEET("plan.xlsx","Tabs")` | one row per sheet row |
 | `CSV("f")` | `#for row in CSV("plan.csv")` | one row per CSV row |
 
@@ -452,7 +494,9 @@ paths resolve relative to the `.mrst` file; reading `.xlsx` needs openpyxl (CSV 
 not). In a tab plan the first row is the header; column names are normalised to
 identifiers (lower-cased, runs of non-letters → `_`), so a "Table Title" column is
 read as `{row.table_title}`. An empty cell is the empty string (false in `#if`); a
-fully blank row is skipped; integer cells drop a trailing `.0`.
+fully blank row is skipped; integer cells drop a trailing `.0`. A column the plan does
+not have (a misspelling) stops the build and lists the plan's columns; a whole `{row}`
+cannot be used as a value.
 
 ### Interpolation `{…}`
 
@@ -464,6 +508,28 @@ fully blank row is skipped; integer cells drop a trailing `.0`.
 
 Unknown `{tokens}` pass through unchanged. `{loop.index}` is the table-numbering
 counter.
+
+**One item of a list: `{LIST[n]}`** {#list-items}. `n` counts from 1. It is a number, a loop variable,
+`loop.index` (`{LIST[loop.index]}`) or a column (`{LIST[row.n]}`). An empty item keeps its place, so a list can
+hold a row of settings with some left out:
+
+```mrs
+#set TABLES = [
+  "$Q1, Overall liking, , All respondents",
+  "$Q2, Purchase intent, (users), Product users"
+]
+#for rec in TABLES
+#set F = {rec}
+TABLE "{F[2]} {F[3]}" STUBS {F[1]} BASE_DESCRIPTION "{F[4]}" END TABLE
+#endfor
+```
+
+In the first table `{F[3]}` is empty and `{F[4]}` is still `All respondents`. `#for`, a bare `{LIST}` and `in`
+skip empty items. A comma after the last item of a `[ … ]` list is ignored.
+
+`#set G = {F}` copies the list as it is, with its empty places and any item that holds a comma. A subscript reads
+a `#set` list only: on a cell, `{row.codes[1]}` is the whole cell. Read the items of a cell with
+`#for c in {row.codes}`.
 
 !!! note "A comma in a `#set` value makes it a list — and a bare `{name}` pastes it back"
 
@@ -499,11 +565,20 @@ counter.
 
 - Comparison: `=  !=  <  <=  >  >=`  ·  Membership: `in`  ·  Boolean: `and  or  not`
 - Parentheses group; a bare value is true when non-empty and non-zero. Operands are
-  `{name}`, a number, or a `'quoted string'` (bare words are reserved for operators).
-  Numeric operands compare numerically, otherwise as text.
+  `{name}`, one item of a list `{name[n]}`, a number, or a `'quoted string'` (bare words are
+  reserved for operators). Numeric operands compare numerically, otherwise as text.
 
 ```mrs
 #if {wave} >= 2 and {country} in 1, 2, 3   …   #endif
+```
+
+A list item works in a condition as it does in a line ([above](#list-items)):
+
+```mrs
+#set F = single, $S1, Gender
+#if {F[1]} == 'single'
+TABLE "{F[3]}" STUBS {F[2]} END TABLE
+#endif
 ```
 
 **Lists.** `{K} in {LIST}` tests whether `K` is one of the items of a `#set` list, and a list mixes with other

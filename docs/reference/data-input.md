@@ -65,6 +65,52 @@ SOURCE "raw.dat"    AS ascii SCHEMA "layout.json"                // fixed-width 
     - The CLI flag `--data FILE` overrides the `SOURCE` path for single-source
       scripts (see [§23](output.md#cli)).
 
+### Where Tablix keeps its caches {#caches}
+
+To start faster the next time, Tablix saves copies of what it read. It keeps them all in one place: a
+`.tablix\cache` folder beside the **script**. It never writes beside your data, so the data can sit in a
+folder that must not change, or in one you cannot write to.
+
+| What is saved | Where, inside `.tablix\cache` |
+|---|---|
+| A fast-reload copy of a `.sav` or Triple-S file | `data\<file name>-<8 characters>\` |
+| A repaired copy of a `.sav` whose multi-answer sets Tablix must fix before it can read the file | the same folder |
+| The combined result of `APPEND` / `JOIN` ([§7](#append--join)) | `combined\` |
+
+Each data file gets its own folder. The 8 characters come from the file's full path, so two files called
+`data.sav` in two folders never share a copy.
+
+For example, a tracker script in `Tables\` that combines two waves kept in `Data\`:
+
+```text
+Data\                          <- nothing is written here
+    wave1.sav
+    wave2.sav
+Tables\
+    tracker.mrs                <- SOURCE '..\Data\wave1.sav' ... APPEND
+    .tablix\cache\
+        data\wave1.sav-3f9a1c2e\cache.v2.parquet   (+ cache.v2.md5)
+        data\wave2.sav-8b07d4a1\cache.v2.parquet   (+ cache.v2.md5)
+        combined\<key>.combined.v1.parquet          (+ .store.json)
+```
+
+A `.sav` that needs repair also gets `mrsetfix-<hash>.sav` or `nomrset-<hash>.sav` in its folder (the hash
+is of the data in the file); a Triple-S file gets `tss.cache.parquet`.
+
+- Before a copy is used, Tablix checks it against its file. Replace the file (for example, a new download
+  under the same name) and Tablix reads the new file.
+- A run with no script uses your own cache folder, `%LOCALAPPDATA%\Tablix\cache`, with the same layout. This
+  covers the desktop Data tab, the Script Builder, `mrscript diff` without `--script`, and a script not yet
+  saved. Set the `TABLIX_CACHE_DIR` environment variable to use another folder.
+- If the cache folder cannot be written (for example, the script's folder is read-only), the run goes on
+  without the copies; it is only slower. A `.sav` that needs the repaired copy is read *through* that copy,
+  so it gets one in your own cache folder instead, or, if that cannot be written either, in a temporary
+  folder that is removed when Tablix closes.
+- You can delete a `.tablix` folder at any time. The next run builds again what it needs (the caches, and the
+  `.mrs` made from a `.mrst`). Nothing removes old copies by itself yet.
+- Tablix 0.10.8 and older kept these copies in a `.tablix` folder beside the **data**. Tablix no longer reads
+  them. You can delete those folders by hand.
+
 ---
 
 ## 5a. Triple-S format {#triple-s}
@@ -117,12 +163,13 @@ TABLE "Media reach"
 END TABLE
 ```
 
-### Parquet sidecar cache
+### Fast-reload cache
 
-On first load Tablix writes `{data_file}.tss.cache.parquet` (and an `.md5` checksum
-file). Subsequent loads hit the cache for fast startup. The cache key is the data
-file's MD5 — the SSS metadata is re-parsed each load (fast) and updates the
-`VariableStore` from the freshly-read XML.
+On first load Tablix saves the data as a Parquet copy (`tss.cache.parquet`, with an `.md5` checksum file)
+in the script's cache folder (see [Where Tablix keeps its caches](#caches)). Later loads read the copy, for a
+fast start. The copy is used only while neither the data file nor the `.sss` has changed (Tablix compares
+the MD5 of both). The SSS metadata is read again on each load (it is fast), so labels always come from the
+current `.sss`.
 
 ### Missing codes
 
@@ -270,8 +317,9 @@ as the same data:
 | Same-named column in the sources | Result |
 |---|---|
 | integers and decimals | one decimal column (integers only stay integers) |
-| a column that is empty in one source | takes the other source's type |
-| unlabelled column that looks 0/1 (or empty) in one source and numeric in another | one `numeric` variable |
+| a column with no answers in one source: a question not asked in that wave, a text nobody wrote | it does not count: the column takes its type from the other sources. If no source has an answer, a source with value labels decides, else one that stores numbers, in any order of the files |
+| a source with column headings and no rows | adds nobody; the run says so |
+| unlabelled column that looks 0/1 in one source and numeric in another | one `numeric` variable |
 | numbers in one source, text in another | **error** naming the column and both sources; numbers are never turned into text |
 | a labelled (`single_punch`) column against a plain number column | **error** naming both types, as before |
 
@@ -283,16 +331,16 @@ APPEND hist, new
 TABLE 'Spend by wave' DISTRIBUTION $amount BANNER $wave END TABLE
 ```
 
-If an unlabelled column is blank for every respondent in one of the files, leave it out of that
-file's layout: it then comes from the other file only.
+A blank column that has value labels (from an SPSS file or a codebook) is not a guess: it still has to be the
+same kind of variable as in the other sources.
 
 A **text column without value labels** gets one row for every text found in any of the files, so a
 text that only a later file holds is not left in the base without a row. A text that a codebook
 marks `MISSING` has no row and no banner column (see [Missing values](reference-details.md#missing-values)).
 
 !!! note "Combined files are cached, and the cache follows every file it read"
-    A combined result (`APPEND` or `JOIN`) is saved in a `.tablix` folder beside the first data file, so the
-    next run starts faster. The saved copy is used only while **nothing it was built from has changed**: every
+    A combined result (`APPEND` or `JOIN`) is saved in the script's cache folder (`.tablix\cache\combined`,
+    see [Where Tablix keeps its caches](#caches)), so the next run starts faster. The saved copy is used only while **nothing it was built from has changed**: every
     data file, layout (`SCHEMA`), `CODEBOOK` and sheet, the `SOURCE` names, `AS`, every `MAP`, the labels the
     script gives in `VARIABLE` blocks, the `JOIN` column and the Tablix version. Edit any of them and the files are read again. Something Tablix cannot copy exactly is
     never cached. A cache that cannot be written does not stop the run. The first run after you upgrade
